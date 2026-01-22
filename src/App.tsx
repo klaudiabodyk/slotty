@@ -2,11 +2,11 @@ import { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
-import Calendar from './components/Calendar';
-import BookingForm from './components/BookingForm';
-import DarkModeToggle from './components/DarkModeToggle';
-import LanguageSwitcher from './components/LanguageSwitcher';
-import AdminDashboard from './components/AdminDashboard';
+import Calendar from './components/Calendar/Calendar';
+import BookingForm from './components/BookingForm/BookingForm';
+import DarkModeToggle from './components/DarkModeToggle/DarkModeToggle';
+import LanguageSwitcher from './components/LanguageSwitcher/LanguageSwitcher';
+import AdminDashboard from './components/AdminDashboard/AdminDashboard';
 import type { Appointment } from './types';
 import { getServiceName } from './data/services';
 
