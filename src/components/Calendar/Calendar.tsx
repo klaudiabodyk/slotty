@@ -3,8 +3,8 @@ import { Calendar as BigCalendar, momentLocalizer } from 'react-big-calendar';
 import moment from 'moment';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
 import { useTranslation } from 'react-i18next';
-import type { Appointment } from '../types';
-import { getServiceName } from '../data/services';
+import type { Appointment } from '../../types';
+import { getServiceName } from '../../data/services';
 
 const localizer = momentLocalizer(moment);
 
@@ -50,7 +50,7 @@ export default function Calendar({ appointments, onSelectSlot, onSelectEvent }: 
   }, [appointments, t]);
 
   const eventStyleGetter = (event: CalendarEvent) => {
-    const apt = (event.resource as Appointment);
+    const apt = event.resource as Appointment;
     if (apt.status === 'available') {
       return {
         className: 'bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg border-0',
