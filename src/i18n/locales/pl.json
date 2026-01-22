@@ -1,0 +1,75 @@
+{
+  "app": {
+    "title": "SalonBooker Pro"
+  },
+  "common": {
+    "loading": "Ładowanie...",
+    "save": "Zapisz",
+    "cancel": "Anuluj",
+    "delete": "Usuń",
+    "update": "Aktualizuj",
+    "saving": "Zapisywanie...",
+    "back": "Wstecz",
+    "actions": "Akcje"
+  },
+  "home": {
+    "allBookings": "Wszystkie rezerwacje",
+    "newAppointment": "Nowa rezerwacja",
+    "quickActions": "Szybkie akcje",
+    "quickActionsDescription": "Kliknij na kalendarzu, aby wybrać termin, lub kliknij \"Nowa rezerwacja\", aby utworzyć rezerwację.",
+    "quickActionsDescriptionAvailability": "Kliknij dostępny termin w kalendarzu, aby wybrać usługę.",
+    "backToCalendar": "Powrót do kalendarza"
+  },
+  "bookings": {
+    "title": "Wszystkie rezerwacje",
+    "noAppointments": "Brak rezerwacji",
+    "service": "Usługa",
+    "duration": "Czas trwania",
+    "date": "Data",
+    "time": "Godzina",
+    "email": "Email"
+  },
+  "form": {
+    "newAppointment": "Nowa rezerwacja",
+    "editAppointment": "Edytuj rezerwację",
+    "service": "Usługa",
+    "duration": "Czas trwania",
+    "date": "Data",
+    "time": "Godzina",
+    "customerEmail": "Email klienta",
+    "bookAppointment": "Zarezerwuj wizytę",
+    "minutes": "minut",
+    "failedToSave": "Nie udało się zapisać rezerwacji. Spróbuj ponownie."
+  },
+  "appointment": {
+    "deleteAppointment": "Usuń rezerwację",
+    "confirmDelete": "Czy na pewno chcesz usunąć tę rezerwację?",
+    "failedToDelete": "Nie udało się usunąć rezerwacji"
+  },
+  "services": {
+    "eyelashes": "Rzęsy sztuczne",
+    "aesthetic": "Zabieg estetyczny"
+  },
+  "login": {
+    "title": "Logowanie Administratora",
+    "emailPlaceholder": "Adres email",
+    "passwordPlaceholder": "Hasło",
+    "submit": "Zaloguj się",
+    "invalidCredentials": "Nieprawidłowy email lub hasło"
+  },
+  "admin": {
+    "title": "Panel Administratora",
+    "bookings": "Zarządzaj rezerwacjami",
+    "slots": "Zarządzaj slotami",
+    "stats": "Analityka",
+    "visitsPerMonth": "Wizyty na miesiąc",
+    "logout": "Wyloguj",
+    "editSlot": "Edytuj slot",
+    "blockSlot": "Blokuj slot",
+    "addAvailability": "Dodaj dostępność",
+    "removeAvailability": "Usuń dostępność"
+  },
+  "calendar": {
+    "availableSlot": "Dostępne"
+  }
+}

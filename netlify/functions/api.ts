@@ -1,0 +1,1069 @@
+import express, { Request, Response, NextFunction } from 'express';
+import serverless from 'serverless-http';
+import mongoose from 'mongoose';
+import cors from 'cors';
+import helmet from 'helmet';
+import { RateLimiterMemory } from 'rate-limiter-flexible';
+import Appointment from '../models/Appointment';
+import BusinessHours from '../models/BusinessHours';
+import EmployeeSchedule from '../models/EmployeeSchedule';
+import { appointmentSchema } from '../../src/schemas/appointment';
+import { SERVICE_IDS, SERVICES } from '../../src/data/services';
+
+const app = express();
+app.use(helmet());
+app.use(express.json());
+app.use(cors());
+
+// Rate limiter setup
+const rateLimiter = new RateLimiterMemory({
+  points: 10, // 10 requests
+  duration: 1, // per 1 second by IP
+});
+
+const rateLimitMiddleware = (req: Request, res: Response, next: NextFunction) => {
+  rateLimiter.consume(req.ip || 'anonymous')
+    .then(() => {
+      next();
+    })
+    .catch(() => {
+      res.status(429).send('Too Many Requests');
+    });
+};
+
+app.use(rateLimitMiddleware);
+
+const router = express.Router();
+
+const isLocalDev =
+  process.env.NETLIFY_DEV === 'true' ||
+  process.env.NODE_ENV === 'development' ||
+  process.env.NODE_ENV === 'test';
+const useMemoryStore = !process.env.MONGODB_URI && isLocalDev;
+let warnedMissingMongoUri = false;
+type ServiceId = (typeof SERVICE_IDS)[number];
+type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+type BusinessHour = {
+  dayOfWeek: Weekday;
+  startTime: string;
+  endTime: string;
+  isClosed?: boolean;
+};
+type ScheduleBreak = {
+  startTime: string;
+  endTime: string;
+};
+type EmployeeScheduleEntry = {
+  _id: string;
+  employeeId: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  status: 'working' | 'off';
+  breaks: ScheduleBreak[];
+  createdAt: Date;
+  updatedAt: Date;
+};
+const DEFAULT_EMPLOYEE_ID = 'default';
+
+const memoryAppointments: Array<{
+  _id: string;
+  service: ServiceId;
+  duration: number;
+  customerEmail: string;
+  date: Date;
+  status: 'available' | 'booked' | 'cancelled' | 'blocked';
+  employeeId?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}> = [];
+const memoryBusinessHours: {
+  key: string;
+  weeklyHours: BusinessHour[];
+  createdAt: Date;
+  updatedAt: Date;
+}[] = [];
+const memoryEmployeeSchedules: EmployeeScheduleEntry[] = [];
+
+// MongoDB connection
+const connectDB = async () => {
+  if (useMemoryStore) {
+    if (!warnedMissingMongoUri) {
+      console.warn('MONGODB_URI is not set; using in-memory appointments store.');
+      warnedMissingMongoUri = true;
+    }
+    return;
+  }
+  if (mongoose.connection.readyState === 1) {
+    return;
+  }
+  
+  const mongoUri = process.env.MONGODB_URI;
+  if (!mongoUri) {
+    throw new Error('MONGODB_URI environment variable is not set');
+  }
+
+  try {
+    await mongoose.connect(mongoUri);
+    console.log('MongoDB connected');
+  } catch (error) {
+    console.error('MongoDB connection error:', error);
+    throw error;
+  }
+};
+
+// Middleware to ensure DB connection
+router.use(async (req, res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (error) {
+    res.status(500).json({ error: 'Database connection failed' });
+  }
+});
+
+// Helper function to check for appointment overlaps
+const checkOverlap = async (
+  date: Date,
+  duration: number,
+  excludeId?: string,
+  statuses: Array<'available' | 'booked' | 'cancelled' | 'blocked'> = ['booked'],
+  employeeId?: string
+): Promise<boolean> => {
+  const startTime = new Date(date);
+  const endTime = new Date(date.getTime() + duration * 60000);
+
+  if (useMemoryStore) {
+    const overlapping = memoryAppointments.find((appt) => {
+      if (excludeId && appt._id === excludeId) return false;
+      if (!statuses.includes(appt.status)) return false;
+      const appointmentEmployee = appt.employeeId ?? DEFAULT_EMPLOYEE_ID;
+      if (employeeId && appointmentEmployee !== employeeId) return false;
+      const apptStart = appt.date.getTime();
+      const apptEnd = apptStart + appt.duration * 60000;
+      return apptStart < endTime.getTime() && apptEnd > startTime.getTime();
+    });
+    return !!overlapping;
+  }
+
+  const query: any = {
+    status: { $in: statuses },
+    date: {
+      $lt: endTime,
+    },
+    $expr: {
+      $gt: [
+        { $add: ['$date', { $multiply: ['$duration', 60000] }] },
+        startTime,
+      ],
+    },
+  };
+
+  if (excludeId) {
+    query._id = { $ne: excludeId };
+  }
+  if (employeeId) {
+    query.$or = [{ employeeId }, { employeeId: { $exists: false } }];
+  }
+
+  const overlapping = await Appointment.findOne(query);
+  return !!overlapping;
+};
+
+const findAvailableSlot = async (date: Date, duration: number, employeeId?: string) => {
+  if (useMemoryStore) {
+    return memoryAppointments.find(
+      (appt) =>
+        appt.status === 'available' &&
+        appt.duration === duration &&
+        appt.date.getTime() === date.getTime() &&
+        (appt.employeeId ?? DEFAULT_EMPLOYEE_ID) === (employeeId ?? DEFAULT_EMPLOYEE_ID)
+    );
+  }
+
+  const query: any = {
+    status: 'available',
+    duration,
+    date,
+  };
+  if (employeeId) {
+    query.$or = [{ employeeId }, { employeeId: { $exists: false } }];
+  }
+  return Appointment.findOne(query);
+};
+
+const DEFAULT_BUSINESS_HOURS: BusinessHour[] = [
+  { dayOfWeek: 1, startTime: '09:00', endTime: '18:00' },
+  { dayOfWeek: 2, startTime: '09:00', endTime: '18:00' },
+  { dayOfWeek: 3, startTime: '09:00', endTime: '18:00' },
+  { dayOfWeek: 4, startTime: '09:00', endTime: '18:00' },
+  { dayOfWeek: 5, startTime: '09:00', endTime: '18:00' },
+  { dayOfWeek: 6, startTime: '00:00', endTime: '00:00', isClosed: true },
+  { dayOfWeek: 0, startTime: '00:00', endTime: '00:00', isClosed: true },
+];
+
+const pad = (value: number) => value.toString().padStart(2, '0');
+const formatDateKey = (value: Date) =>
+  `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
+
+const isValidTimeString = (value: string) => {
+  if (!/^\d{2}:\d{2}$/.test(value)) return false;
+  const [hh, mm] = value.split(':').map(Number);
+  return hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59;
+};
+
+const timeToMinutes = (value: string) => {
+  const [hh, mm] = value.split(':').map(Number);
+  return hh * 60 + mm;
+};
+
+const buildDateTime = (dateKey: string, time: string) => new Date(`${dateKey}T${time}:00`);
+
+const getServiceDuration = (serviceId?: string) => {
+  if (!serviceId) return null;
+  return SERVICES.find((service) => service.id === serviceId)?.duration ?? null;
+};
+
+const normalizeBreaks = (breaks?: ScheduleBreak[]) =>
+  (breaks ?? []).filter(
+    (item) => isValidTimeString(item.startTime) && isValidTimeString(item.endTime)
+  );
+
+const isTimeRangeValid = (startTime: string, endTime: string) => {
+  if (!isValidTimeString(startTime) || !isValidTimeString(endTime)) return false;
+  return timeToMinutes(endTime) > timeToMinutes(startTime);
+};
+
+const rangeOverlaps = (aStart: number, aEnd: number, bStart: number, bEnd: number) =>
+  aStart < bEnd && aEnd > bStart;
+
+const getBusinessHoursConfig = async (): Promise<BusinessHour[]> => {
+  if (useMemoryStore) {
+    if (memoryBusinessHours.length === 0) {
+      const now = new Date();
+      memoryBusinessHours.push({
+        key: 'default',
+        weeklyHours: DEFAULT_BUSINESS_HOURS,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+    return memoryBusinessHours[0].weeklyHours;
+  }
+  let doc = await BusinessHours.findOne({ key: 'default' });
+  if (!doc) {
+    doc = await BusinessHours.create({ key: 'default', weeklyHours: DEFAULT_BUSINESS_HOURS });
+  }
+  return doc.weeklyHours as BusinessHour[];
+};
+
+const getBusinessHoursForWeekday = async (weekday: Weekday) => {
+  const weeklyHours = await getBusinessHoursConfig();
+  const entry = weeklyHours.find((item) => item.dayOfWeek === weekday);
+  if (!entry || entry.isClosed) return null;
+  return entry;
+};
+
+const getEmployeeScheduleForDate = async (employeeId: string, dateKey: string) => {
+  if (useMemoryStore) {
+    return (
+      memoryEmployeeSchedules.find(
+        (item) => item.employeeId === employeeId && item.date === dateKey
+      ) ?? null
+    );
+  }
+  return EmployeeSchedule.findOne({ employeeId, date: dateKey });
+};
+
+const resolveScheduleForDate = async (employeeId: string, dateKey: string, weekday: Weekday) => {
+  const schedule = await getEmployeeScheduleForDate(employeeId, dateKey);
+  if (schedule) {
+    if (schedule.status === 'off') return null;
+    return {
+      startTime: schedule.startTime,
+      endTime: schedule.endTime,
+      breaks: normalizeBreaks(schedule.breaks),
+      source: 'employee' as const,
+    };
+  }
+  const businessHours = await getBusinessHoursForWeekday(weekday);
+  if (!businessHours) return null;
+  return {
+    startTime: businessHours.startTime,
+    endTime: businessHours.endTime,
+    breaks: [],
+    source: 'business' as const,
+  };
+};
+
+const isWithinSchedule = (
+  date: Date,
+  duration: number,
+  schedule: { startTime: string; endTime: string; breaks: ScheduleBreak[] } | null
+) => {
+  if (!schedule) return false;
+  const dateKey = formatDateKey(date);
+  const slotStart = date.getTime();
+  const slotEnd = slotStart + duration * 60000;
+  const scheduleStart = buildDateTime(dateKey, schedule.startTime).getTime();
+  const scheduleEnd = buildDateTime(dateKey, schedule.endTime).getTime();
+  if (slotStart < scheduleStart || slotEnd > scheduleEnd) return false;
+  const slotStartMinutes = timeToMinutes(formatTime(date));
+  const slotEndMinutes = slotStartMinutes + duration;
+  const overlapsBreak = schedule.breaks.some((pause) => {
+    const breakStart = timeToMinutes(pause.startTime);
+    const breakEnd = timeToMinutes(pause.endTime);
+    return rangeOverlaps(slotStartMinutes, slotEndMinutes, breakStart, breakEnd);
+  });
+  return !overlapsBreak;
+};
+
+const formatTime = (value: Date) => `${pad(value.getHours())}:${pad(value.getMinutes())}`;
+
+const getAppointmentsInRange = async (
+  start: Date,
+  end: Date,
+  employeeId?: string,
+  statuses: Array<'available' | 'booked' | 'cancelled' | 'blocked'> = ['booked']
+) => {
+  if (useMemoryStore) {
+    return memoryAppointments.filter((appt) => {
+      const appointmentEmployee = appt.employeeId ?? DEFAULT_EMPLOYEE_ID;
+      if (employeeId && appointmentEmployee !== employeeId) return false;
+      if (!statuses.includes(appt.status)) return false;
+      return appt.date >= start && appt.date <= end;
+    });
+  }
+  const query: any = {
+    status: { $in: statuses },
+    date: { $gte: start, $lte: end },
+  };
+  if (employeeId) {
+    query.$or = [{ employeeId }, { employeeId: { $exists: false } }];
+  }
+  return Appointment.find(query);
+};
+
+const getScheduleConflicts = async (
+  employeeId: string,
+  dateKey: string,
+  schedule: { startTime: string; endTime: string; breaks: ScheduleBreak[] } | null
+) => {
+  const dayStart = buildDateTime(dateKey, '00:00');
+  const dayEnd = buildDateTime(dateKey, '23:59');
+  const appointments = await getAppointmentsInRange(dayStart, dayEnd, employeeId, ['booked']);
+  return appointments.filter((appt) => !isWithinSchedule(appt.date, appt.duration, schedule));
+};
+
+const listDateKeysBetween = (startKey: string, endKey: string) => {
+  const startDate = new Date(`${startKey}T00:00:00`);
+  const endDate = new Date(`${endKey}T00:00:00`);
+  const days: string[] = [];
+  const cursor = new Date(startDate);
+  while (cursor <= endDate) {
+    days.push(formatDateKey(cursor));
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return days;
+};
+
+const addDaysToKey = (dateKey: string, days: number) => {
+  const date = new Date(`${dateKey}T00:00:00`);
+  date.setDate(date.getDate() + days);
+  return formatDateKey(date);
+};
+
+const listWeekKeys = (startKey: string) =>
+  Array.from({ length: 7 }, (_, idx) => addDaysToKey(startKey, idx));
+
+const computeAvailabilitySlots = async (
+  employeeId: string,
+  serviceId: string,
+  startKey: string,
+  endKey: string,
+  stepMinutes = 15
+) => {
+  const duration = getServiceDuration(serviceId);
+  if (!duration) {
+    return [];
+  }
+  const dateKeys = listDateKeysBetween(startKey, endKey);
+  const rangeStart = new Date(`${startKey}T00:00:00`);
+  const rangeEnd = new Date(`${endKey}T23:59:59`);
+  const appointments = await getAppointmentsInRange(rangeStart, rangeEnd, employeeId, [
+    'booked',
+    'blocked',
+  ]);
+  const slots: Array<{ start: Date; end: Date }> = [];
+  for (const dateKey of dateKeys) {
+    const date = new Date(`${dateKey}T00:00:00`);
+    const schedule = await resolveScheduleForDate(employeeId, dateKey, date.getDay() as Weekday);
+    if (!schedule) continue;
+    const scheduleStartMinutes = timeToMinutes(schedule.startTime);
+    const scheduleEndMinutes = timeToMinutes(schedule.endTime);
+    for (
+      let cursor = scheduleStartMinutes;
+      cursor + duration <= scheduleEndMinutes;
+      cursor += stepMinutes
+    ) {
+      const slotStart = buildDateTime(dateKey, `${pad(Math.floor(cursor / 60))}:${pad(cursor % 60)}`);
+      const slotEnd = new Date(slotStart.getTime() + duration * 60000);
+      if (!isWithinSchedule(slotStart, duration, schedule)) continue;
+      const overlapsAppointment = appointments.some((appt) => {
+        const apptStart = appt.date.getTime();
+        const apptEnd = apptStart + appt.duration * 60000;
+        return rangeOverlaps(slotStart.getTime(), slotEnd.getTime(), apptStart, apptEnd);
+      });
+      if (!overlapsAppointment) {
+        slots.push({ start: slotStart, end: slotEnd });
+      }
+    }
+  }
+  return slots;
+};
+
+// Business hours & schedules
+router.get('/business-hours', async (req: Request, res: Response) => {
+  try {
+    const weeklyHours = await getBusinessHoursConfig();
+    res.json({ weeklyHours });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch business hours' });
+  }
+});
+
+router.put('/business-hours', async (req: Request, res: Response) => {
+  try {
+    const weeklyHours = Array.isArray(req.body?.weeklyHours)
+      ? (req.body.weeklyHours as BusinessHour[])
+      : null;
+    if (!weeklyHours) {
+      return res.status(400).json({ error: 'weeklyHours is required' });
+    }
+    for (const entry of weeklyHours) {
+      if (
+        typeof entry.dayOfWeek !== 'number' ||
+        entry.dayOfWeek < 0 ||
+        entry.dayOfWeek > 6
+      ) {
+        return res.status(400).json({ error: 'Invalid dayOfWeek' });
+      }
+      if (!entry.isClosed && !isTimeRangeValid(entry.startTime, entry.endTime)) {
+        return res.status(400).json({ error: 'Invalid business hours range' });
+      }
+    }
+    const now = new Date();
+    if (useMemoryStore) {
+      if (memoryBusinessHours.length === 0) {
+        memoryBusinessHours.push({
+          key: 'default',
+          weeklyHours,
+          createdAt: now,
+          updatedAt: now,
+        });
+      } else {
+        memoryBusinessHours[0] = {
+          ...memoryBusinessHours[0],
+          weeklyHours,
+          updatedAt: now,
+        };
+      }
+      return res.json({ weeklyHours });
+    }
+    const updated = await BusinessHours.findOneAndUpdate(
+      { key: 'default' },
+      { weeklyHours },
+      { upsert: true, new: true }
+    );
+    res.json({ weeklyHours: updated?.weeklyHours ?? weeklyHours });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to update business hours' });
+  }
+});
+
+router.get('/employees/:employeeId/schedule', async (req: Request, res: Response) => {
+  try {
+    const employeeId = req.params.employeeId || DEFAULT_EMPLOYEE_ID;
+    const startKey = typeof req.query.startDate === 'string'
+      ? req.query.startDate
+      : formatDateKey(new Date());
+    const endKey = typeof req.query.endDate === 'string' ? req.query.endDate : startKey;
+    const dateKeys = listDateKeysBetween(startKey, endKey);
+    const responses = await Promise.all(
+      dateKeys.map(async (dateKey) => {
+        const date = new Date(`${dateKey}T00:00:00`);
+        const schedule = await resolveScheduleForDate(
+          employeeId,
+          dateKey,
+          date.getDay() as Weekday
+        );
+        if (!schedule) {
+          return {
+            date: dateKey,
+            employeeId,
+            status: 'off' as const,
+            startTime: null,
+            endTime: null,
+            breaks: [],
+            source: 'business' as const,
+          };
+        }
+        return {
+          date: dateKey,
+          employeeId,
+          status: 'working' as const,
+          startTime: schedule.startTime,
+          endTime: schedule.endTime,
+          breaks: schedule.breaks,
+          source: schedule.source,
+        };
+      })
+    );
+    res.json(responses);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch schedule' });
+  }
+});
+
+router.put('/employees/:employeeId/schedule', async (req: Request, res: Response) => {
+  try {
+    const employeeId = req.params.employeeId || DEFAULT_EMPLOYEE_ID;
+    const { date, startTime, endTime, breaks = [], status = 'working' } = req.body ?? {};
+    if (!date || typeof date !== 'string') {
+      return res.status(400).json({ error: 'date is required' });
+    }
+    const dateKey = date.length === 10 ? date : formatDateKey(new Date(date));
+    const weekday = new Date(`${dateKey}T00:00:00`).getDay() as Weekday;
+    const businessHours = await getBusinessHoursForWeekday(weekday);
+    if (status === 'working') {
+      if (!isTimeRangeValid(startTime, endTime)) {
+        return res.status(400).json({ error: 'Invalid schedule time range' });
+      }
+      if (!businessHours) {
+        return res.status(400).json({ error: 'Business is closed for this day' });
+      }
+      if (
+        timeToMinutes(startTime) < timeToMinutes(businessHours.startTime) ||
+        timeToMinutes(endTime) > timeToMinutes(businessHours.endTime)
+      ) {
+        return res.status(400).json({ error: 'Schedule must be within business hours' });
+      }
+      const normalizedBreaks = normalizeBreaks(breaks);
+      for (const pause of normalizedBreaks) {
+        if (!isTimeRangeValid(pause.startTime, pause.endTime)) {
+          return res.status(400).json({ error: 'Invalid break range' });
+        }
+        if (
+          timeToMinutes(pause.startTime) < timeToMinutes(startTime) ||
+          timeToMinutes(pause.endTime) > timeToMinutes(endTime)
+        ) {
+          return res.status(400).json({ error: 'Breaks must be within schedule hours' });
+        }
+      }
+      const conflicts = await getScheduleConflicts(employeeId, dateKey, {
+        startTime,
+        endTime,
+        breaks: normalizedBreaks,
+      });
+      if (conflicts.length > 0) {
+        return res.status(409).json({
+          error: 'Schedule conflicts with booked appointments',
+          conflicts,
+        });
+      }
+    }
+    const now = new Date();
+    if (useMemoryStore) {
+      const index = memoryEmployeeSchedules.findIndex(
+        (entry) => entry.employeeId === employeeId && entry.date === dateKey
+      );
+      const payload: EmployeeScheduleEntry = {
+        _id: index >= 0 ? memoryEmployeeSchedules[index]._id : new mongoose.Types.ObjectId().toString(),
+        employeeId,
+        date: dateKey,
+        startTime: startTime ?? '00:00',
+        endTime: endTime ?? '00:00',
+        status,
+        breaks: normalizeBreaks(breaks),
+        createdAt: index >= 0 ? memoryEmployeeSchedules[index].createdAt : now,
+        updatedAt: now,
+      };
+      if (index >= 0) {
+        memoryEmployeeSchedules[index] = payload;
+      } else {
+        memoryEmployeeSchedules.push(payload);
+      }
+      return res.json(payload);
+    }
+    const updated = await EmployeeSchedule.findOneAndUpdate(
+      { employeeId, date: dateKey },
+      {
+        employeeId,
+        date: dateKey,
+        startTime: startTime ?? '00:00',
+        endTime: endTime ?? '00:00',
+        status,
+        breaks: normalizeBreaks(breaks),
+      },
+      { upsert: true, new: true }
+    );
+    res.json(updated);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to update schedule' });
+  }
+});
+
+router.post('/employees/:employeeId/schedule/copy-week', async (req: Request, res: Response) => {
+  try {
+    const employeeId = req.params.employeeId || DEFAULT_EMPLOYEE_ID;
+    const { sourceWeekStart, targetWeekStart } = req.body ?? {};
+    if (!sourceWeekStart || !targetWeekStart) {
+      return res.status(400).json({ error: 'sourceWeekStart and targetWeekStart are required' });
+    }
+    const sourceKeys = listWeekKeys(sourceWeekStart);
+    const targetKeys = listWeekKeys(targetWeekStart);
+    const plannedEntries: Array<{
+      date: string;
+      startTime: string;
+      endTime: string;
+      status: 'working' | 'off';
+      breaks: ScheduleBreak[];
+    }> = [];
+    for (let i = 0; i < sourceKeys.length; i += 1) {
+      const sourceKey = sourceKeys[i];
+      const targetKey = targetKeys[i];
+      const date = new Date(`${sourceKey}T00:00:00`);
+      const resolved = await resolveScheduleForDate(
+        employeeId,
+        sourceKey,
+        date.getDay() as Weekday
+      );
+      if (!resolved) {
+        plannedEntries.push({
+          date: targetKey,
+          startTime: '00:00',
+          endTime: '00:00',
+          status: 'off',
+          breaks: [],
+        });
+      } else {
+        plannedEntries.push({
+          date: targetKey,
+          startTime: resolved.startTime,
+          endTime: resolved.endTime,
+          status: 'working',
+          breaks: resolved.breaks,
+        });
+      }
+    }
+    const conflicts: Array<{ date: string; appointments: any[] }> = [];
+    for (const entry of plannedEntries) {
+      const schedule =
+        entry.status === 'working'
+          ? { startTime: entry.startTime, endTime: entry.endTime, breaks: entry.breaks }
+          : null;
+      const conflicting = await getScheduleConflicts(employeeId, entry.date, schedule);
+      if (conflicting.length > 0) {
+        conflicts.push({ date: entry.date, appointments: conflicting });
+      }
+    }
+    if (conflicts.length > 0) {
+      return res.status(409).json({
+        error: 'Schedule conflicts with booked appointments',
+        conflicts,
+      });
+    }
+    const now = new Date();
+    if (useMemoryStore) {
+      plannedEntries.forEach((entry) => {
+        const index = memoryEmployeeSchedules.findIndex(
+          (item) => item.employeeId === employeeId && item.date === entry.date
+        );
+        const payload: EmployeeScheduleEntry = {
+          _id: index >= 0 ? memoryEmployeeSchedules[index]._id : new mongoose.Types.ObjectId().toString(),
+          employeeId,
+          date: entry.date,
+          startTime: entry.startTime,
+          endTime: entry.endTime,
+          status: entry.status,
+          breaks: entry.breaks,
+          createdAt: index >= 0 ? memoryEmployeeSchedules[index].createdAt : now,
+          updatedAt: now,
+        };
+        if (index >= 0) {
+          memoryEmployeeSchedules[index] = payload;
+        } else {
+          memoryEmployeeSchedules.push(payload);
+        }
+      });
+      return res.json({ applied: plannedEntries.length });
+    }
+    await Promise.all(
+      plannedEntries.map((entry) =>
+        EmployeeSchedule.findOneAndUpdate(
+          { employeeId, date: entry.date },
+          {
+            employeeId,
+            date: entry.date,
+            startTime: entry.startTime,
+            endTime: entry.endTime,
+            status: entry.status,
+            breaks: entry.breaks,
+          },
+          { upsert: true, new: true }
+        )
+      )
+    );
+    res.json({ applied: plannedEntries.length });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to copy schedule' });
+  }
+});
+
+router.get('/availability', async (req: Request, res: Response) => {
+  try {
+    const employeeId = (req.query.employeeId as string) || DEFAULT_EMPLOYEE_ID;
+    const serviceId = req.query.serviceId as string | undefined;
+    const dateKey = typeof req.query.date === 'string' ? req.query.date : null;
+    const startKey = typeof req.query.startDate === 'string' ? req.query.startDate : dateKey;
+    const endKey = typeof req.query.endDate === 'string' ? req.query.endDate : dateKey;
+    if (!serviceId || !startKey || !endKey) {
+      return res.status(400).json({ error: 'serviceId and date range are required' });
+    }
+    const stepMinutes = req.query.stepMinutes ? Number(req.query.stepMinutes) : 15;
+    const slots = await computeAvailabilitySlots(employeeId, serviceId, startKey, endKey, stepMinutes);
+    res.json(
+      slots.map((slot) => ({
+        employeeId,
+        serviceId,
+        start: slot.start.toISOString(),
+        end: slot.end.toISOString(),
+      }))
+    );
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to compute availability' });
+  }
+});
+
+// Admin Routes (Protected)
+router.get('/admin/stats', async (req: Request, res: Response) => {
+  try {
+    if (useMemoryStore) {
+      const buckets = new Map<string, number>();
+      memoryAppointments
+        .filter((appt) => appt.status === 'booked')
+        .forEach((appt) => {
+          const year = appt.date.getFullYear();
+          const month = String(appt.date.getMonth() + 1).padStart(2, '0');
+          const key = `${year}-${month}`;
+          buckets.set(key, (buckets.get(key) || 0) + 1);
+        });
+      const formattedStats = Array.from(buckets.entries())
+        .sort((a, b) => (a[0] < b[0] ? 1 : -1))
+        .map(([month, count]) => ({ month, count }));
+      return res.json(formattedStats);
+    }
+
+    const stats = await Appointment.aggregate([
+      { $match: { status: 'booked' } },
+      {
+        $group: {
+          _id: {
+            year: { $year: '$date' },
+            month: { $month: '$date' }
+          },
+          count: { $sum: 1 }
+        }
+      },
+      { $sort: { '_id.year': -1, '_id.month': -1 } }
+    ]);
+
+    const formattedStats = stats.map(s => ({
+      month: `${s._id.year}-${String(s._id.month).padStart(2, '0')}`,
+      count: s.count
+    }));
+
+    res.json(formattedStats);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch stats' });
+  }
+});
+
+router.put('/admin/slots', async (req: Request, res: Response) => {
+  try {
+    const { date, status, duration = 60, employeeId = DEFAULT_EMPLOYEE_ID } = req.body;
+    if (!date || !status) {
+      return res.status(400).json({ error: 'Date and status are required' });
+    }
+    if (!['available', 'cancelled'].includes(status)) {
+      return res.status(400).json({ error: 'Invalid status for availability slot' });
+    }
+    const slotStatus = status as 'available' | 'cancelled';
+
+    const appointmentDate = new Date(date);
+    const dateKey = formatDateKey(appointmentDate);
+    if (slotStatus === 'available') {
+      const schedule = await resolveScheduleForDate(
+        employeeId,
+        dateKey,
+        appointmentDate.getDay() as Weekday
+      );
+      if (!isWithinSchedule(appointmentDate, duration, schedule)) {
+        return res
+          .status(409)
+          .json({ error: 'Slot is outside employee schedule or business hours' });
+      }
+    }
+    if (useMemoryStore) {
+      const existingIndex = memoryAppointments.findIndex(
+        (appt) =>
+          appt.date.getTime() === appointmentDate.getTime() &&
+          (appt.employeeId ?? DEFAULT_EMPLOYEE_ID) === employeeId
+      );
+      const now = new Date();
+      if (slotStatus === 'available') {
+        const excludeId = existingIndex >= 0 ? memoryAppointments[existingIndex]._id : undefined;
+        const hasOverlap = await checkOverlap(
+          appointmentDate,
+          duration,
+          excludeId,
+          ['available', 'booked'],
+          employeeId
+        );
+        if (hasOverlap) {
+          return res.status(409).json({ error: 'Time slot overlaps with booked appointment' });
+        }
+      }
+      if (existingIndex >= 0) {
+        if (memoryAppointments[existingIndex].status === 'booked') {
+          return res.status(409).json({ error: 'Slot already booked' });
+        }
+        const updated = {
+          ...memoryAppointments[existingIndex],
+          status: slotStatus,
+          duration,
+          updatedAt: now,
+        };
+        memoryAppointments[existingIndex] = updated;
+        return res.json(updated);
+      }
+      const created = {
+        _id: new mongoose.Types.ObjectId().toString(),
+        date: appointmentDate,
+        status: slotStatus,
+        service: SERVICE_IDS[0],
+        duration,
+        customerEmail: 'admin@salon.pl',
+        employeeId,
+        createdAt: now,
+        updatedAt: now,
+      };
+      memoryAppointments.push(created);
+      return res.json(created);
+    }
+
+    let appointment = await Appointment.findOne({ date: appointmentDate, employeeId });
+    if (slotStatus === 'available') {
+      const excludeId = appointment?._id?.toString();
+      const hasOverlap = await checkOverlap(
+        appointmentDate,
+        duration,
+        excludeId,
+        ['available', 'booked'],
+        employeeId
+      );
+      if (hasOverlap) {
+        return res.status(409).json({ error: 'Time slot overlaps with booked appointment' });
+      }
+    }
+
+    if (appointment) {
+      if (appointment.status === 'booked') {
+        return res.status(409).json({ error: 'Slot already booked' });
+      }
+      appointment.status = slotStatus;
+      appointment.duration = duration;
+      await appointment.save();
+    } else {
+      appointment = new Appointment({
+        date: appointmentDate,
+        status: slotStatus,
+        service: SERVICE_IDS[0],
+        duration,
+        customerEmail: 'admin@salon.pl',
+        employeeId,
+      });
+      await appointment.save();
+    }
+    res.json(appointment);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to update slot' });
+  }
+});
+
+// Public Routes
+router.get('/appointments', async (req: Request, res: Response) => {
+  try {
+    const { date, startDate, endDate, service, all, employeeId } = req.query;
+    let query: any = {};
+    if (all !== 'true') query.status = { $in: ['booked', 'available'] };
+    
+    if (date) {
+      const startOfDay = new Date(date as string);
+      startOfDay.setHours(0, 0, 0, 0);
+      const endOfDay = new Date(date as string);
+      endOfDay.setHours(23, 59, 59, 999);
+      query.date = { $gte: startOfDay, $lte: endOfDay };
+    } else if (startDate && endDate) {
+      const start = new Date(startDate as string);
+      const end = new Date(endDate as string);
+      query.date = { $gte: start, $lte: end };
+    }
+    
+    if (service) query.service = service;
+    if (employeeId) {
+      query.$or = [{ employeeId }, { employeeId: { $exists: false } }];
+    }
+
+    if (useMemoryStore) {
+      const filtered = memoryAppointments.filter((appt) => {
+        const appointmentEmployee = appt.employeeId ?? DEFAULT_EMPLOYEE_ID;
+        if (query.status) {
+          if (query.status.$in && !query.status.$in.includes(appt.status)) return false;
+          if (!query.status.$in && appt.status !== query.status) return false;
+        }
+        if (query.service && appt.service !== query.service) return false;
+        if (employeeId && appointmentEmployee !== employeeId) return false;
+        if (query.date) {
+          const { $gte, $lte } = query.date;
+          const time = appt.date.getTime();
+          if (time < $gte.getTime() || time > $lte.getTime()) return false;
+        }
+        return true;
+      });
+      return res.json(filtered.sort((a, b) => a.date.getTime() - b.date.getTime()));
+    }
+
+    const appointments = await Appointment.find(query).sort({ date: 1 }).select('-__v');
+    res.json(appointments);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch appointments' });
+  }
+});
+
+router.post('/appointments', async (req: Request, res: Response) => {
+  try {
+    const validatedData = appointmentSchema.parse(req.body);
+    const { service, duration, customerEmail, date, employeeId } = validatedData;
+    const resolvedEmployeeId = employeeId ?? DEFAULT_EMPLOYEE_ID;
+    const dateKey = formatDateKey(date);
+    const schedule = await resolveScheduleForDate(
+      resolvedEmployeeId,
+      dateKey,
+      date.getDay() as Weekday
+    );
+    if (!isWithinSchedule(date, duration, schedule)) {
+      return res.status(409).json({ error: 'Requested time is outside availability' });
+    }
+
+    const availableSlot = await findAvailableSlot(date, duration, resolvedEmployeeId);
+    const hasOverlap = await checkOverlap(
+      date,
+      duration,
+      (availableSlot as any)?._id,
+      ['booked', 'blocked'],
+      resolvedEmployeeId
+    );
+    if (hasOverlap) {
+      return res.status(409).json({ error: 'Time slot overlaps with existing appointment' });
+    }
+
+    if (useMemoryStore) {
+      const now = new Date();
+      const index = memoryAppointments.findIndex(
+        (appt) => appt._id === (availableSlot as any)?._id
+      );
+      if (index >= 0) {
+        const updated = {
+          ...memoryAppointments[index],
+          service,
+          duration,
+          customerEmail,
+          employeeId: resolvedEmployeeId,
+          status: 'booked' as const,
+          date,
+          updatedAt: now,
+        };
+        memoryAppointments[index] = updated;
+        return res.status(201).json(updated);
+      }
+      const created = {
+        _id: new mongoose.Types.ObjectId().toString(),
+        service,
+        duration,
+        customerEmail,
+        employeeId: resolvedEmployeeId,
+        status: 'booked' as const,
+        date,
+        createdAt: now,
+        updatedAt: now,
+      };
+      memoryAppointments.push(created);
+      return res.status(201).json(created);
+    }
+
+    if (availableSlot) {
+      const appointment = availableSlot as any;
+      appointment.service = service;
+      appointment.duration = duration;
+      appointment.customerEmail = customerEmail;
+      appointment.date = date;
+      appointment.status = 'booked';
+      appointment.employeeId = resolvedEmployeeId;
+
+      await appointment.save();
+      return res.status(201).json(appointment);
+    }
+
+    const appointment = await Appointment.create({
+      service,
+      duration,
+      customerEmail,
+      employeeId: resolvedEmployeeId,
+      status: 'booked',
+      date,
+    });
+    res.status(201).json(appointment);
+  } catch (error) {
+    if (error instanceof Error && 'name' in error && error.name === 'ZodError') {
+      return res.status(400).json({ error: (error as any).errors });
+    }
+    res.status(500).json({ error: 'Failed to create appointment' });
+  }
+});
+
+router.delete('/appointments/:id', async (req: Request, res: Response) => {
+  try {
+    if (useMemoryStore) {
+      const index = memoryAppointments.findIndex((appt) => appt._id === req.params.id);
+      if (index === -1) return res.status(404).json({ error: 'Appointment not found' });
+      memoryAppointments.splice(index, 1);
+      return res.json({ message: 'Appointment deleted successfully' });
+    }
+
+    const appointment = await Appointment.findByIdAndDelete(req.params.id);
+    if (!appointment) return res.status(404).json({ error: 'Appointment not found' });
+    res.json({ message: 'Appointment deleted successfully' });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to delete appointment' });
+  }
+});
+
+router.get('/health', (req: Request, res: Response) => {
+  res.json({ status: 'ok' });
+});
+
+app.use('/api', router);
+app.use('/', router);
+
+export const handler = serverless(app);

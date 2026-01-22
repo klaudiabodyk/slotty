@@ -1,0 +1,75 @@
+{
+  "app": {
+    "title": "SalonBooker Pro"
+  },
+  "common": {
+    "loading": "Loading...",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "update": "Update",
+    "saving": "Saving...",
+    "back": "Back",
+    "actions": "Actions"
+  },
+  "home": {
+    "allBookings": "All Bookings",
+    "newAppointment": "New Appointment",
+    "quickActions": "Quick Actions",
+    "quickActionsDescription": "Click on the calendar to select a time slot, or click \"New Appointment\" to create a booking.",
+    "quickActionsDescriptionAvailability": "Click an available slot on the calendar to choose a service.",
+    "backToCalendar": "Back to Calendar"
+  },
+  "bookings": {
+    "title": "All Bookings",
+    "noAppointments": "No appointments found",
+    "service": "Service",
+    "duration": "Duration",
+    "date": "Date",
+    "time": "Time",
+    "email": "Email"
+  },
+  "form": {
+    "newAppointment": "New Appointment",
+    "editAppointment": "Edit Appointment",
+    "service": "Service",
+    "duration": "Duration",
+    "date": "Date",
+    "time": "Time",
+    "customerEmail": "Customer Email",
+    "bookAppointment": "Book Appointment",
+    "minutes": "minutes",
+    "failedToSave": "Failed to save appointment. Please try again."
+  },
+  "appointment": {
+    "deleteAppointment": "Delete Appointment",
+    "confirmDelete": "Are you sure you want to delete this appointment?",
+    "failedToDelete": "Failed to delete appointment"
+  },
+  "services": {
+    "eyelashes": "Eyelashes",
+    "aesthetic": "Aesthetic treatment"
+  },
+  "login": {
+    "title": "Admin Login",
+    "emailPlaceholder": "Email address",
+    "passwordPlaceholder": "Password",
+    "submit": "Sign in",
+    "invalidCredentials": "Invalid email or password"
+  },
+  "admin": {
+    "title": "Admin Dashboard",
+    "bookings": "Manage Bookings",
+    "slots": "Manage Slots",
+    "stats": "Analytics",
+    "visitsPerMonth": "Visits per month",
+    "logout": "Logout",
+    "editSlot": "Edit slot",
+    "blockSlot": "Block slot",
+    "addAvailability": "Add availability",
+    "removeAvailability": "Remove availability"
+  },
+  "calendar": {
+    "availableSlot": "Available"
+  }
+}

@@ -1,0 +1,63 @@
+import mongoose, { Schema, Document } from 'mongoose';
+import { SERVICE_IDS } from '../../src/data/services';
+
+type ServiceId = (typeof SERVICE_IDS)[number];
+
+export interface IAppointment extends Document {
+  service: ServiceId;
+  duration: number;
+  customerEmail: string;
+  date: Date;
+  status: 'available' | 'booked' | 'cancelled' | 'blocked';
+  employeeId?: string;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+const AppointmentSchema = new Schema<IAppointment>(
+  {
+    service: {
+      type: String,
+      required: true,
+      enum: SERVICE_IDS,
+    },
+    duration: {
+      type: Number,
+      required: true,
+    },
+    customerEmail: {
+      type: String,
+      required: true,
+      trim: true,
+      lowercase: true,
+    },
+    date: {
+      type: Date,
+      required: true,
+    },
+    status: {
+      type: String,
+      required: true,
+      enum: ['available', 'booked', 'cancelled', 'blocked'],
+      default: 'booked',
+    },
+    employeeId: {
+      type: String,
+      default: 'default',
+      index: true,
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+// Index for efficient queries
+AppointmentSchema.index({ date: 1, status: 1 });
+
+// Export model - check if already compiled, otherwise create new
+const Appointment: mongoose.Model<IAppointment> = 
+  mongoose.models.Appointment || mongoose.model<IAppointment>('Appointment', AppointmentSchema);
+
+export { Appointment };
+export default Appointment;
