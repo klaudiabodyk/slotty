@@ -18,7 +18,7 @@ describe('BookingForm', () => {
   beforeEach(() => {
     mockedAxios.get.mockResolvedValue({ data: [] });
     mockedAxios.post.mockResolvedValue({ data: {} });
-    mockedAppointmentSchema.parse.mockImplementation((value) => value);
+    mockedAppointmentSchema.parse.mockImplementation((value) => value as any);
   });
 
   it('submits new appointment', async () => {
