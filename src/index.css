@@ -1,7 +1,105 @@
+@config "../tailwind.config.ts";
 @import "tailwindcss";
 
 @layer base {
-  body {
-    @apply bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 transition-colors;
+  html {
+    @apply transition-colors;
   }
+  body {
+    @apply bg-gray-50 dark:bg-dark-bg text-gray-900 dark:text-gray-100 transition-colors;
+  }
+}
+
+/* Dark mode styles for react-big-calendar */
+.dark .rbc-calendar {
+  background-color: rgb(31 41 55);
+  color: rgb(243 244 246);
+}
+
+.dark .rbc-header {
+  background-color: rgb(55 65 81);
+  border-bottom-color: rgb(75 85 99);
+  color: rgb(243 244 246);
+}
+
+.dark .rbc-day-bg {
+  background-color: rgb(31 41 55);
+}
+
+.dark .rbc-off-range-bg {
+  background-color: rgb(17 24 39);
+}
+
+.dark .rbc-today {
+  background-color: rgb(55 65 81);
+}
+
+.dark .rbc-toolbar {
+  background-color: rgb(31 41 55);
+  color: rgb(243 244 246);
+}
+
+.dark .rbc-toolbar button {
+  background-color: rgb(55 65 81);
+  color: rgb(243 244 246);
+  border-color: rgb(75 85 99);
+}
+
+.dark .rbc-toolbar button:hover {
+  background-color: rgb(75 85 99);
+}
+
+.dark .rbc-toolbar button.rbc-active {
+  background-color: rgb(139 92 246);
+  color: white;
+}
+
+.dark .rbc-time-view {
+  border-color: rgb(75 85 99);
+}
+
+.dark .rbc-time-header-content {
+  border-left-color: rgb(75 85 99);
+}
+
+.dark .rbc-time-content {
+  border-top-color: rgb(75 85 99);
+}
+
+.dark .rbc-time-slot {
+  border-top-color: rgb(55 65 81);
+}
+
+.dark .rbc-day-slot .rbc-time-slot {
+  border-top-color: rgb(55 65 81);
+}
+
+.dark .rbc-time-header-gutter {
+  background-color: rgb(55 65 81);
+  border-right-color: rgb(75 85 99);
+}
+
+.dark .rbc-timeslot-group {
+  border-bottom-color: rgb(55 65 81);
+}
+
+.dark .rbc-day-slot .rbc-time-slot:first-child {
+  border-top-color: rgb(75 85 99);
+}
+
+.dark .rbc-agenda-view table {
+  background-color: rgb(31 41 55);
+  color: rgb(243 244 246);
+}
+
+.dark .rbc-agenda-view table thead {
+  background-color: rgb(55 65 81);
+}
+
+.dark .rbc-agenda-view table tbody tr {
+  border-bottom-color: rgb(75 85 99);
+}
+
+.dark .rbc-agenda-view table tbody tr:hover {
+  background-color: rgb(55 65 81);
 }

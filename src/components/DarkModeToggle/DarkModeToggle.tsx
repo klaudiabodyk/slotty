@@ -1,31 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useDarkMode } from '../../contexts/DarkModeContext';
 
 export default function DarkModeToggle() {
-  const [darkMode, setDarkMode] = useState(false);
-
-  useEffect(() => {
-    const isDark =
-      localStorage.getItem('darkMode') === 'true' ||
-      (!localStorage.getItem('darkMode') &&
-        window.matchMedia('(prefers-color-scheme: dark)').matches);
-    setDarkMode(isDark);
-    updateDarkMode(isDark);
-  }, []);
-
-  const updateDarkMode = (isDark: boolean) => {
-    if (isDark) {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-  };
-
-  const toggleDarkMode = () => {
-    const newDarkMode = !darkMode;
-    setDarkMode(newDarkMode);
-    localStorage.setItem('darkMode', String(newDarkMode));
-    updateDarkMode(newDarkMode);
-  };
+  const { darkMode, toggleDarkMode } = useDarkMode();
 
   return (
     <button
@@ -42,7 +18,7 @@ export default function DarkModeToggle() {
           />
         </svg>
       ) : (
-        <svg className="w-5 h-5 text-gray-800" fill="currentColor" viewBox="0 0 20 20">
+        <svg className="w-5 h-5 text-gray-800 dark:text-gray-200" fill="currentColor" viewBox="0 0 20 20">
           <path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z" />
         </svg>
       )}

@@ -2,186 +2,90 @@ import { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
-import Calendar from './components/Calendar/Calendar';
-import BookingForm from './components/BookingForm/BookingForm';
 import DarkModeToggle from './components/DarkModeToggle/DarkModeToggle';
-import LanguageSwitcher from './components/LanguageSwitcher/LanguageSwitcher';
 import AdminDashboard from './components/AdminDashboard/AdminDashboard';
+import BookingForm from './components/BookingForm/BookingForm';
+import OnboardingCallout from './components/OnboardingCallout/OnboardingCallout';
+import Toast from './components/Toast/Toast';
 import type { Appointment } from './types';
 import { getServiceName } from './data/services';
 
 function Home() {
   const { t } = useTranslation();
-  const [appointments, setAppointments] = useState<Appointment[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [showForm, setShowForm] = useState(false);
-  const [selectedSlot, setSelectedSlot] = useState<{ start: Date; end: Date } | null>(null);
-  const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
-  const [lockedSlotDuration, setLockedSlotDuration] = useState<number | null>(null);
-  const [lockDateTime, setLockDateTime] = useState(false);
-  const isAdmin = true;
-
   const navigate = useNavigate();
+  const [showForm, setShowForm] = useState(false);
+  const [toast, setToast] = useState<{ message: string; variant: 'success' | 'error' } | null>(
+    null
+  );
 
   useEffect(() => {
-    fetchAppointments();
-  }, []);
-
-  const fetchAppointments = async () => {
-    try {
-      const response = await axios.get('/api/appointments');
-      setAppointments(response.data);
-    } catch (error) {
-      console.error('Error fetching appointments:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSelectSlot = (slotInfo: { start: Date; end: Date }) => {
-    if (!isAdmin) return;
-    setSelectedSlot(slotInfo);
-    setSelectedAppointment(null);
-    setLockedSlotDuration(null);
-    setLockDateTime(false);
-    setShowForm(true);
-  };
-
-  const handleSelectEvent = (event: any) => {
-    const apt = event.resource as Appointment;
-    if (apt.status === 'available') {
-      const start = new Date(apt.date);
-      const end = new Date(start);
-      end.setMinutes(end.getMinutes() + apt.duration);
-      setSelectedSlot({ start, end });
-      setSelectedAppointment(null);
-      setLockedSlotDuration(apt.duration);
-      setLockDateTime(true);
-      setShowForm(true);
-      return;
-    }
-    if (apt.status === 'booked' && isAdmin) {
-      setSelectedAppointment(apt);
-      setSelectedSlot(null);
-      setLockedSlotDuration(null);
-      setLockDateTime(false);
-      setShowForm(true);
-    }
-  };
-
-  const handleFormSuccess = () => {
-    setShowForm(false);
-    setSelectedSlot(null);
-    setSelectedAppointment(null);
-    setLockedSlotDuration(null);
-    setLockDateTime(false);
-    fetchAppointments();
-  };
-
-  const handleDelete = async (id: string) => {
-    if (window.confirm(t('appointment.confirmDelete'))) {
-      try {
-        await axios.delete(`/api/appointments/${id}`);
-        fetchAppointments();
-        setShowForm(false);
-        setSelectedAppointment(null);
-      } catch (error) {
-        console.error('Error deleting appointment:', error);
-        alert(t('appointment.failedToDelete'));
-      }
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900">
-        <div className="text-xl text-gray-600 dark:text-gray-400">{t('common.loading')}</div>
-      </div>
-    );
-  }
+    if (!toast) return undefined;
+    const timer = window.setTimeout(() => setToast(null), 3000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <div className="container mx-auto px-4 py-8">
         <div className="flex justify-between items-center mb-6">
-          <h1 className="text-4xl font-bold text-gray-900 dark:text-white">
-            {t('app.title')}
-          </h1>
+          <div>
+            <h1 className="text-4xl font-bold text-gray-900 dark:text-white">
+              Slotty
+            </h1>
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              powered by FrontRear
+            </p>
+          </div>
           <div className="flex gap-4 items-center">
-            <LanguageSwitcher />
             <DarkModeToggle />
             <button
               onClick={() => navigate('/admin')}
+              title={t('onboarding.home.adminTooltip')}
               className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition-colors"
             >
               Admin
             </button>
-            <button
-              onClick={() => navigate('/bookings')}
-              className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg transition-colors"
-            >
-              {t('home.allBookings')}
-            </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2">
-            <Calendar
-              appointments={appointments}
-              onSelectSlot={handleSelectSlot}
-              onSelectEvent={handleSelectEvent}
-            />
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-8">
+          <div className="text-center mb-8">
+            <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">
+              Slotty
+            </h2>
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              powered by FrontRear
+            </p>
           </div>
-
-          <div className="lg:col-span-1">
-            {showForm ? (
-              <div className="space-y-4">
-                <BookingForm
-                  initialDate={selectedSlot?.start}
-                  initialTime={selectedSlot?.start.toTimeString().slice(0, 5)}
-                  appointment={selectedAppointment}
-                  lockDateTime={lockDateTime}
-                  lockedDuration={lockedSlotDuration ?? undefined}
-                  onSuccess={handleFormSuccess}
-                  onCancel={() => {
-                    setShowForm(false);
-                    setSelectedSlot(null);
-                    setSelectedAppointment(null);
-                    setLockedSlotDuration(null);
-                    setLockDateTime(false);
-                  }}
-                />
-                {selectedAppointment && isAdmin && (
-                  <button
-                    onClick={() => handleDelete(selectedAppointment._id)}
-                    className="w-full bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded-md transition-colors"
-                  >
-                    {t('appointment.deleteAppointment')}
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6">
-                <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-4">
-                  {t('home.quickActions')}
-                </h2>
-                {isAdmin && (
-                  <button
-                    onClick={() => setShowForm(true)}
-                    className="w-full bg-purple-600 hover:bg-purple-700 text-white font-medium py-3 px-4 rounded-md transition-colors mb-4"
-                  >
-                    {t('home.newAppointment')}
-                  </button>
-                )}
-                <p className="text-sm text-gray-600 dark:text-gray-400">
-                  {isAdmin
-                    ? t('home.quickActionsDescription')
-                    : t('home.quickActionsDescriptionAvailability')}
-                </p>
-              </div>
-            )}
-          </div>
+          
+          <OnboardingCallout
+            storageKey="onboarding.home"
+            title={t('onboarding.home.title')}
+            description={t('onboarding.home.body')}
+            ctaLabel={t('onboarding.gotIt')}
+          />
+          {toast && <Toast message={toast.message} variant={toast.variant} onClose={() => setToast(null)} />}
+          {showForm ? (
+            <div className="max-w-2xl mx-auto">
+              <BookingForm
+                onSuccess={() => {
+                  setShowForm(false);
+                }}
+                onCancel={() => setShowForm(false)}
+                onToast={(message, variant) => setToast({ message, variant })}
+              />
+            </div>
+          ) : (
+            <div className="flex flex-col items-center gap-4 mt-4">
+              <button
+                onClick={() => setShowForm(true)}
+                title={t('onboarding.home.newAppointmentTooltip')}
+                className="px-8 py-3 bg-purple-600 hover:bg-purple-700 text-white font-medium rounded-lg transition-colors text-lg"
+              >
+                {t('home.newAppointment')}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -240,13 +144,12 @@ function Bookings() {
             {t('bookings.title')}
           </h1>
           <div className="flex gap-4 items-center">
-            <LanguageSwitcher />
             <DarkModeToggle />
             <button
               onClick={() => navigate('/')}
               className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg transition-colors"
             >
-              {t('home.backToCalendar')}
+              {t('home.back')}
             </button>
           </div>
         </div>

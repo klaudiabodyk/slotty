@@ -22,7 +22,7 @@ export default function BreakItem({
         value={breakTime.startTime}
         disabled={disabled}
         onChange={(event) => onUpdate(index, 'startTime', event.target.value)}
-        className="px-2 py-1 border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white text-sm"
+        className="px-2 py-1 border border-gray-300 rounded bg-white dark:bg-gray-700 dark:border-gray-600 text-gray-900 dark:text-white text-sm"
       />
       <span>–</span>
       <input
@@ -30,12 +30,12 @@ export default function BreakItem({
         value={breakTime.endTime}
         disabled={disabled}
         onChange={(event) => onUpdate(index, 'endTime', event.target.value)}
-        className="px-2 py-1 border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white text-sm"
+        className="px-2 py-1 border border-gray-300 rounded bg-white dark:bg-gray-700 dark:border-gray-600 text-gray-900 dark:text-white text-sm"
       />
       <button
         onClick={() => onRemove(index)}
         disabled={disabled}
-        className="text-red-600 hover:text-red-900 text-xs disabled:opacity-60"
+        className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300 text-xs disabled:opacity-60"
       >
         Usuń
       </button>

@@ -68,14 +68,14 @@ export default function Calendar({ appointments, onSelectSlot, onSelectEvent }: 
   };
 
   return (
-    <div className="h-[600px] w-full dark:bg-gray-800 rounded-lg p-4">
+    <div className="h-[600px] w-full bg-white dark:bg-gray-800 rounded-lg p-4">
       <BigCalendar
         localizer={localizer}
         events={events}
         startAccessor="start"
         endAccessor="end"
         view={view}
-        onView={setView}
+        onView={(view) => setView(view as View)}
         date={date}
         onNavigate={setDate}
         onSelectSlot={onSelectSlot}

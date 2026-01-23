@@ -37,10 +37,10 @@ export default function BreaksSection({
   onSave,
 }: BreaksSectionProps) {
   return (
-    <div className="mb-8 bg-white dark:bg-gray-800 p-6 rounded-lg shadow-lg">
+    <div>
       <h2 className="text-xl font-semibold mb-4 text-gray-900 dark:text-white">{title}</h2>
       {scheduleError && (
-        <div className="mb-3 rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div className="mb-3 rounded border border-red-300 dark:border-red-600 bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-300">
           {scheduleError}
         </div>
       )}

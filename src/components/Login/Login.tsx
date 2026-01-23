@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import DarkModeToggle from '../DarkModeToggle/DarkModeToggle';
 
 const Login = () => {
   const { t } = useTranslation();
@@ -22,6 +23,9 @@ const Login = () => {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 px-4">
       <div className="max-w-md w-full space-y-8 bg-white dark:bg-gray-800 p-8 rounded-lg shadow-lg">
+        <div className="flex justify-end mb-4">
+          <DarkModeToggle />
+        </div>
         <div>
           <h2 className="text-center text-3xl font-extrabold text-gray-900 dark:text-white">
             {t('login.title') || 'Admin Login'}
@@ -29,9 +33,9 @@ const Login = () => {
           <div className="mt-2 text-center">
             <button
               onClick={() => navigate('/')}
-              className="text-sm text-purple-600 hover:text-purple-500"
+              className="text-sm text-purple-600 hover:text-purple-500 dark:text-purple-400 dark:hover:text-purple-300"
             >
-              {t('home.backToCalendar')}
+              {t('home.back')}
             </button>
           </div>
         </div>
@@ -59,7 +63,7 @@ const Login = () => {
             </div>
           </div>
 
-          {error && <div className="text-red-500 text-sm text-center">{error}</div>}
+          {error && <div className="text-red-500 dark:text-red-400 text-sm text-center">{error}</div>}
 
           <div>
             <button

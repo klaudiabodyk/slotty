@@ -12,7 +12,12 @@ import DurationField from './components/DurationField/DurationField';
 import DateField from './components/DateField/DateField';
 import TimeField from './components/TimeField/TimeField';
 import EmailField from './components/EmailField/EmailField';
+import PhoneField from './components/PhoneField/PhoneField';
+import NameField from './components/NameField/NameField';
+import NotesField from './components/NotesField/NotesField';
 import FormActions from './components/FormActions/FormActions';
+import OnboardingCallout from '../OnboardingCallout/OnboardingCallout';
+import Toast from '../Toast/Toast';
 
 interface BookingFormProps {
   initialDate?: Date;
@@ -22,6 +27,7 @@ interface BookingFormProps {
   lockedDuration?: number;
   onSuccess?: () => void;
   onCancel?: () => void;
+  onToast?: (message: string, variant: 'success' | 'error') => void;
 }
 
 export default function BookingForm({
@@ -32,6 +38,7 @@ export default function BookingForm({
   lockedDuration,
   onSuccess,
   onCancel,
+  onToast,
 }: BookingFormProps) {
   const { t } = useTranslation();
   const initialServiceId = getServiceByValue(appointment?.service)?.id ?? SERVICES[0].id;
@@ -46,12 +53,19 @@ export default function BookingForm({
   const [time, setTime] = useState(
     initialTime || (appointment ? new Date(appointment.date).toTimeString().slice(0, 5) : '09:00')
   );
+  const [firstName, setFirstName] = useState(appointment?.firstName || '');
+  const [lastName, setLastName] = useState(appointment?.lastName || '');
   const [customerEmail, setCustomerEmail] = useState(appointment?.customerEmail || '');
+  const [phoneNumber, setPhoneNumber] = useState(appointment?.phoneNumber || '');
+  const [notes, setNotes] = useState(appointment?.notes || '');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [availableTimes, setAvailableTimes] = useState<string[]>([]);
   const [availabilityError, setAvailabilityError] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; variant: 'success' | 'error' } | null>(
+    null
+  );
 
   const isDurationLocked = typeof lockedDuration === 'number';
 
@@ -110,6 +124,45 @@ export default function BookingForm({
     }
   }, [availableServices, serviceId]);
 
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = window.setTimeout(() => setToast(null), 3000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const showToast = (message: string, variant: 'success' | 'error') => {
+    if (onToast) {
+      onToast(message, variant);
+      return;
+    }
+    setToast({ message, variant });
+  };
+
+  const translateZodMessage = (message: string) => {
+    if (message === 'Phone number is required') {
+      return t('form.phoneNumberRequired');
+    }
+    if (message === 'Invalid email address') {
+      return t('form.invalidEmail');
+    }
+    if (message === 'First name is required') {
+      return t('form.firstNameRequired');
+    }
+    if (message === 'Last name is required') {
+      return t('form.lastNameRequired');
+    }
+    if (message === 'Invalid service.') {
+      return t('form.invalidService');
+    }
+    if (message === 'Duration must be a positive number (minutes)') {
+      return t('form.invalidDuration');
+    }
+    if (message === 'Duration does not match selected service') {
+      return t('form.durationMismatch');
+    }
+    return message;
+  };
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
@@ -127,7 +180,11 @@ export default function BookingForm({
         service: selectedService.id,
         duration: selectedService.duration,
         date: dateTime,
+        firstName,
+        lastName,
         customerEmail,
+        phoneNumber,
+        ...(notes.trim() && { notes: notes.trim() }),
       };
 
       appointmentSchema.parse(appointmentData);
@@ -138,18 +195,42 @@ export default function BookingForm({
         await axios.post('/api/appointments', appointmentData);
       }
 
+      showToast(t('toast.appointmentSaved'), 'success');
       onSuccess?.();
     } catch (err: any) {
       if (err instanceof ZodError) {
-        const errors: Record<string, string> = {};
-        err.errors.forEach((errorEntry) => {
-          if (errorEntry.path[0]) {
-            errors[errorEntry.path[0].toString()] = errorEntry.message;
+        const issues = err.issues ?? (err as any).errors;
+        if (Array.isArray(issues)) {
+          const errors: Record<string, string> = {};
+          issues.forEach((errorEntry) => {
+            if (errorEntry.path?.[0]) {
+              errors[errorEntry.path[0].toString()] = translateZodMessage(errorEntry.message);
+            }
+          });
+          setFieldErrors(errors);
+          return;
+        }
+      }
+      {
+        const responseStatus = err?.response?.status;
+        const responseError = err?.response?.data?.error;
+        let message = responseError || t('form.failedToSave');
+
+        if (responseStatus === 409) {
+          if (responseError === 'Requested time is outside availability') {
+            message = t('form.outsideAvailability');
+          } else if (responseError === 'Time slot overlaps with existing appointment') {
+            message = t('form.overlappingAppointment');
+          } else if (responseError === 'Slot already booked') {
+            message = t('form.slotAlreadyBooked');
+          } else {
+            message = t('form.timeConflict');
           }
-        });
-        setFieldErrors(errors);
-      } else {
-        setError(err.response?.data?.error || t('form.failedToSave'));
+          console.warn('Appointment conflict:', responseError);
+        }
+
+        setError(message);
+        showToast(message, 'error');
       }
     } finally {
       setLoading(false);
@@ -162,17 +243,26 @@ export default function BookingForm({
       : undefined;
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6 space-y-4"
-    >
-      <FormHeader
-        title={appointment ? t('form.editAppointment') : t('form.newAppointment')}
-      />
-      <FormError message={error} />
+    <>
+      {toast && <Toast message={toast.message} variant={toast.variant} onClose={() => setToast(null)} />}
+      <form
+        onSubmit={handleSubmit}
+        className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6 space-y-4"
+      >
+        <FormHeader
+          title={appointment ? t('form.editAppointment') : t('form.newAppointment')}
+        />
+        <OnboardingCallout
+          storageKey="onboarding.bookingForm"
+          title={t('onboarding.form.title')}
+          description={t('onboarding.form.body')}
+          ctaLabel={t('onboarding.gotIt')}
+        />
+        <FormError message={error} />
 
       <ServiceField
         label={t('form.service')}
+        tooltip={t('onboarding.form.serviceTooltip')}
         serviceId={serviceId}
         services={availableServices}
         onChange={setServiceId}
@@ -190,6 +280,7 @@ export default function BookingForm({
 
       <DateField
         label={t('form.date')}
+        tooltip={t('onboarding.form.dateTooltip')}
         value={date}
         min={new Date().toISOString().split('T')[0]}
         disabled={!!lockDateTime}
@@ -199,12 +290,29 @@ export default function BookingForm({
 
       <TimeField
         label={t('form.time')}
+        tooltip={t('onboarding.form.timeTooltip')}
         value={time}
         onChange={setTime}
         disabled={!!lockDateTime}
         availableTimes={availableTimes}
         availabilityError={availabilityError}
         useSelect={availableTimes.length > 0 && !lockDateTime && !appointment}
+      />
+
+      <NameField
+        label={t('form.firstName')}
+        value={firstName}
+        onChange={setFirstName}
+        placeholder={t('form.firstNamePlaceholder')}
+        error={fieldErrors.firstName}
+      />
+
+      <NameField
+        label={t('form.lastName')}
+        value={lastName}
+        onChange={setLastName}
+        placeholder={t('form.lastNamePlaceholder')}
+        error={fieldErrors.lastName}
       />
 
       <EmailField
@@ -215,6 +323,23 @@ export default function BookingForm({
         error={fieldErrors.customerEmail}
       />
 
+      <PhoneField
+        label={t('form.phoneNumber')}
+        value={phoneNumber}
+        onChange={setPhoneNumber}
+        placeholder={t('form.phoneNumberPlaceholder')}
+        error={fieldErrors.phoneNumber}
+      />
+
+      <NotesField
+        label={t('form.notes')}
+        tooltip={t('onboarding.form.notesTooltip')}
+        value={notes}
+        onChange={setNotes}
+        placeholder={t('form.notesPlaceholder')}
+        error={fieldErrors.notes}
+      />
+
       <FormActions
         isSubmitting={loading}
         isSubmitDisabled={loading || availableServices.length === 0}
@@ -223,6 +348,7 @@ export default function BookingForm({
         cancelLabel={t('common.cancel')}
         onCancel={onCancel}
       />
-    </form>
+      </form>
+    </>
   );
 }

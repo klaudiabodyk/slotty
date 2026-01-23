@@ -5,9 +5,13 @@ export type Appointment = {
   service: Service['id'];
   duration: number;
   customerEmail: string;
+  phoneNumber: string;
+  firstName: string;
+  lastName: string;
   date: string | Date;
   status: 'available' | 'booked' | 'cancelled' | 'blocked';
   employeeId?: string;
+  notes?: string;
   createdAt?: string | Date;
   updatedAt?: string | Date;
 };

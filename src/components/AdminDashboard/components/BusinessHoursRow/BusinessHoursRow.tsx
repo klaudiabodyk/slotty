@@ -31,7 +31,7 @@ export default function BusinessHoursRow({
         value={entry.startTime}
         disabled={!!entry.isClosed}
         onChange={(event) => onUpdate(dayOfWeek, 'startTime', event.target.value)}
-        className="px-2 py-1 border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white text-sm"
+        className="px-2 py-1 border border-gray-300 rounded bg-white dark:bg-gray-700 dark:border-gray-600 text-gray-900 dark:text-white text-sm"
       />
       <span>–</span>
       <input
@@ -39,7 +39,7 @@ export default function BusinessHoursRow({
         value={entry.endTime}
         disabled={!!entry.isClosed}
         onChange={(event) => onUpdate(dayOfWeek, 'endTime', event.target.value)}
-        className="px-2 py-1 border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white text-sm"
+        className="px-2 py-1 border border-gray-300 rounded bg-white dark:bg-gray-700 dark:border-gray-600 text-gray-900 dark:text-white text-sm"
       />
     </div>
   );

@@ -5,6 +5,7 @@ export type WeeklyBusinessHour = {
   startTime: string; // HH:mm
   endTime: string; // HH:mm
   isClosed?: boolean;
+  weekOfMonth?: number; // 1-5 (tydzień miesiąca, undefined = wszystkie tygodnie)
 };
 
 export interface IBusinessHours extends Document {
@@ -20,6 +21,7 @@ const WeeklyBusinessHourSchema = new Schema<WeeklyBusinessHour>(
     startTime: { type: String, required: true },
     endTime: { type: String, required: true },
     isClosed: { type: Boolean, default: false },
+    weekOfMonth: { type: Number, min: 1, max: 5 },
   },
   { _id: false }
 );

@@ -6,4 +6,11 @@ export default {
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
   ],
+  theme: {
+    extend: {
+      colors: {
+        'dark-bg': 'gray-900',
+      },
+    },
+  },
 } satisfies Config;

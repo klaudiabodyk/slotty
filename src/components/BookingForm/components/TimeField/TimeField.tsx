@@ -1,5 +1,8 @@
+import InfoTooltip from '../../../InfoTooltip/InfoTooltip';
+
 interface TimeFieldProps {
   label: string;
+  tooltip?: string;
   value: string;
   onChange: (value: string) => void;
   disabled: boolean;
@@ -10,6 +13,7 @@ interface TimeFieldProps {
 
 export default function TimeField({
   label,
+  tooltip,
   value,
   onChange,
   disabled,
@@ -19,8 +23,9 @@ export default function TimeField({
 }: TimeFieldProps) {
   return (
     <div>
-      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-        {label}
+      <label className="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+        <span>{label}</span>
+        {tooltip && <InfoTooltip content={tooltip} />}
       </label>
       {useSelect ? (
         <select
@@ -43,7 +48,7 @@ export default function TimeField({
           className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-purple-500"
         />
       )}
-      {availabilityError && <p className="text-xs text-red-500 mt-1">{availabilityError}</p>}
+      {availabilityError && <p className="text-xs text-red-500 dark:text-red-400 mt-1">{availabilityError}</p>}
     </div>
   );
 }
