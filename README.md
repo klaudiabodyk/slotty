@@ -51,7 +51,8 @@ npm install
 - Utwórz konto na [MongoDB Atlas](https://www.mongodb.com/cloud/atlas)
 - Utwórz nowy cluster (darmowy tier)
 - Pobierz connection string
-- Dodaj zmienną środowiskową `MONGODB_URI` w Netlify
+- Dodaj zmienną środowiskową `MONGODB_URI` w Netlify lub lokalnie w pliku `.env` (nie commituj)
+  - Przykład: `mongodb+srv://Cluster46055:<db_password>@cluster46055.hihlimr.mongodb.net/salonbooker?retryWrites=true&w=majority&appName=Cluster46055`
 
 3. **Konfiguracja Netlify:**
 
@@ -61,6 +62,7 @@ npm install
   - `MONGODB_URI` - connection string do MongoDB Atlas
   - `BREVO_API_KEY` - klucz API do Brevo (SMS)
   - `BREVO_SMS_SENDER` - nazwa/numer nadawcy SMS w Brevo
+  - `SMS_CONFIRMATION_TTL_MINUTES` - ważność kodu potwierdzenia SMS (minuty, domyślnie 10)
 
 4. **Lokalne uruchomienie:**
 
@@ -163,6 +165,7 @@ Aplikacja jest w pełni responsywna i działa na:
    - `MONGODB_URI` - connection string do MongoDB
    - `BREVO_API_KEY` - klucz API do Brevo (SMS)
    - `BREVO_SMS_SENDER` - nazwa/numer nadawcy SMS w Brevo
+   - `SMS_CONFIRMATION_TTL_MINUTES` - ważność kodu potwierdzenia SMS (minuty, domyślnie 10)
 
 4. **Deploy!**
 

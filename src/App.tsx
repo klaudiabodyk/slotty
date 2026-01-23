@@ -73,6 +73,7 @@ function Home() {
                 }}
                 onCancel={() => setShowForm(false)}
                 onToast={(message, variant) => setToast({ message, variant })}
+                requireSmsConfirmation
               />
             </div>
           ) : (

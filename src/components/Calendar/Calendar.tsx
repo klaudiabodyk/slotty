@@ -30,7 +30,7 @@ export default function Calendar({ appointments, onSelectSlot, onSelectEvent }: 
 
   const events = useMemo(() => {
     return appointments
-      .filter((apt) => apt.status === 'booked' || apt.status === 'available')
+      .filter((apt) => apt.status === 'booked' || apt.status === 'available' || apt.status === 'pending')
       .map((apt) => {
         const eventDate = new Date(apt.date);
         const endDate = new Date(eventDate);
@@ -41,6 +41,8 @@ export default function Calendar({ appointments, onSelectSlot, onSelectEvent }: 
           title:
             apt.status === 'available'
               ? t('calendar.availableSlot')
+              : apt.status === 'pending'
+              ? t('calendar.pendingConfirmation')
               : `${getServiceName(apt.service)} - ${apt.duration} min`,
           start: eventDate,
           end: endDate,
@@ -54,6 +56,14 @@ export default function Calendar({ appointments, onSelectSlot, onSelectEvent }: 
     if (apt.status === 'available') {
       return {
         className: 'bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg border-0',
+        style: {
+          padding: '2px 8px',
+        },
+      };
+    }
+    if (apt.status === 'pending') {
+      return {
+        className: 'bg-amber-500 hover:bg-amber-600 text-white rounded-lg border-0',
         style: {
           padding: '2px 8px',
         },

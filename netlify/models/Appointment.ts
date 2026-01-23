@@ -11,9 +11,12 @@ export interface IAppointment extends Document {
   firstName: string;
   lastName: string;
   date: Date;
-  status: 'available' | 'booked' | 'cancelled' | 'blocked';
+  status: 'available' | 'booked' | 'cancelled' | 'blocked' | 'pending';
   employeeId?: string;
   notes?: string;
+  smsConfirmationCode?: string;
+  smsConfirmationExpiresAt?: Date;
+  smsConfirmedAt?: Date;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -57,7 +60,7 @@ const AppointmentSchema = new Schema<IAppointment>(
     status: {
       type: String,
       required: true,
-      enum: ['available', 'booked', 'cancelled', 'blocked'],
+      enum: ['available', 'booked', 'cancelled', 'blocked', 'pending'],
       default: 'booked',
     },
     employeeId: {
@@ -69,6 +72,19 @@ const AppointmentSchema = new Schema<IAppointment>(
       type: String,
       required: false,
       trim: true,
+    },
+    smsConfirmationCode: {
+      type: String,
+      required: false,
+      select: false,
+    },
+    smsConfirmationExpiresAt: {
+      type: Date,
+      required: false,
+    },
+    smsConfirmedAt: {
+      type: Date,
+      required: false,
     },
   },
   {
