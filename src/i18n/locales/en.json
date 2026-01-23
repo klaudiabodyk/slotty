@@ -18,7 +18,7 @@
     "quickActions": "Quick Actions",
     "quickActionsDescription": "Click on the calendar to select a time slot, or click \"New Appointment\" to create a booking.",
     "quickActionsDescriptionAvailability": "Click an available slot on the calendar to choose a service.",
-    "backToCalendar": "Back to Calendar"
+    "back": "Back"
   },
   "bookings": {
     "title": "All Bookings",
@@ -36,10 +36,29 @@
     "duration": "Duration",
     "date": "Date",
     "time": "Time",
+    "firstName": "First Name",
+    "firstNamePlaceholder": "John",
+    "lastName": "Last Name",
+    "lastNamePlaceholder": "Doe",
     "customerEmail": "Customer Email",
+    "phoneNumber": "Phone Number",
+    "phoneNumberPlaceholder": "+1234567890",
+    "notes": "Notes",
+    "notesPlaceholder": "Additional notes (optional)",
     "bookAppointment": "Book Appointment",
     "minutes": "minutes",
-    "failedToSave": "Failed to save appointment. Please try again."
+    "failedToSave": "Failed to save appointment. Please try again.",
+    "phoneNumberRequired": "Phone number is required.",
+    "invalidEmail": "Invalid email address.",
+    "firstNameRequired": "First name is required.",
+    "lastNameRequired": "Last name is required.",
+    "invalidService": "Invalid service.",
+    "invalidDuration": "Duration must be a positive number (minutes).",
+    "durationMismatch": "Duration does not match selected service.",
+    "outsideAvailability": "The time is outside availability.",
+    "overlappingAppointment": "The time overlaps another appointment.",
+    "slotAlreadyBooked": "This slot is already booked.",
+    "timeConflict": "The time conflicts with availability."
   },
   "appointment": {
     "deleteAppointment": "Delete Appointment",
@@ -67,7 +86,43 @@
     "editSlot": "Edit slot",
     "blockSlot": "Block slot",
     "addAvailability": "Add availability",
-    "removeAvailability": "Remove availability"
+    "removeAvailability": "Remove availability",
+    "newAppointment": "New Appointment"
+  },
+  "onboarding": {
+    "gotIt": "Got it",
+    "home": {
+      "title": "Start a booking",
+      "body": "Choose \"New Appointment\" to create a visit, or open Admin to manage availability.",
+      "adminTooltip": "Go to the admin dashboard to manage availability and bookings.",
+      "newAppointmentTooltip": "Start the booking flow for a new visit."
+    },
+    "form": {
+      "title": "Fill in the details",
+      "body": "Pick a service, date, and time, then add the customer info and save.",
+      "serviceTooltip": "Choose the service type; the duration updates automatically.",
+      "dateTooltip": "Select the visit date (future dates only).",
+      "timeTooltip": "Pick an available time or enter one manually.",
+      "notesTooltip": "Optional notes for the appointment."
+    },
+    "admin": {
+      "calendarTitle": "Calendar overview",
+      "calendarBody": "Click an available slot to add a booking, or a booked slot to edit.",
+      "calendarTooltip": "Calendar is the main entry point for daily scheduling.",
+      "newAppointmentTitle": "Quick booking",
+      "newAppointmentBody": "Use this form when you already know the details.",
+      "newAppointmentTooltip": "Create a booking without selecting a calendar slot.",
+      "scheduleTooltip": "Set business hours and breaks to control availability."
+    }
+  },
+  "toast": {
+    "appointmentSaved": "Appointment saved.",
+    "appointmentSaveFailed": "Could not save the appointment.",
+    "businessHoursSaved": "Business hours saved.",
+    "businessHoursSaveFailed": "Could not save business hours.",
+    "scheduleSaved": "Schedule saved.",
+    "scheduleSaveFailed": "Could not save the schedule.",
+    "scheduleSaveConflict": "Schedule conflicts with existing appointments."
   },
   "calendar": {
     "availableSlot": "Available"

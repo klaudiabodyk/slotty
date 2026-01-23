@@ -3,9 +3,17 @@ import axios from 'axios';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import type { BreakTime, BusinessHour } from './types';
+import type { Appointment } from '../../types';
 import AdminHeader from './components/AdminHeader/AdminHeader';
 import BusinessHoursSection from './components/BusinessHoursSection/BusinessHoursSection';
 import BreaksSection from './components/BreaksSection/BreaksSection';
+import BookingForm from '../BookingForm/BookingForm';
+import Calendar from '../Calendar/Calendar';
+import DarkModeToggle from '../DarkModeToggle/DarkModeToggle';
+import InfoTooltip from '../InfoTooltip/InfoTooltip';
+import OnboardingCallout from '../OnboardingCallout/OnboardingCallout';
+import Toast from '../Toast/Toast';
+import { getServiceName } from '../../data/services';
 
 const AdminDashboard = () => {
   const { t } = useTranslation();
@@ -21,9 +29,29 @@ const AdminDashboard = () => {
   const [scheduleBreaks, setScheduleBreaks] = useState<BreakTime[]>([]);
   const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [breaksSaving, setBreaksSaving] = useState(false);
+  const [showNewAppointmentForm, setShowNewAppointmentForm] = useState(false);
+  const [isNewAppointmentExpanded, setIsNewAppointmentExpanded] = useState(true);
+  const [isScheduleExpanded, setIsScheduleExpanded] = useState(true);
+  const [isBookingsExpanded, setIsBookingsExpanded] = useState(true);
+  const [isCalendarExpanded, setIsCalendarExpanded] = useState(true);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [appointmentsLoading, setAppointmentsLoading] = useState(false);
+  const [bookingsSortBy, setBookingsSortBy] = useState<'day' | 'week'>('day');
+  const [selectedWeekOfMonth, setSelectedWeekOfMonth] = useState<number | undefined>(undefined);
+  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
+  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+  const [showCalendarForm, setShowCalendarForm] = useState(false);
+  const [selectedSlot, setSelectedSlot] = useState<{ start: Date; end: Date } | null>(null);
+  const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
+  const [lockedSlotDuration, setLockedSlotDuration] = useState<number | null>(null);
+  const [lockDateTime, setLockDateTime] = useState(false);
+  const [toast, setToast] = useState<{ message: string; variant: 'success' | 'error' } | null>(
+    null
+  );
 
   useEffect(() => {
     fetchBusinessHours();
+    fetchAppointments();
   }, []);
 
   useEffect(() => {
@@ -37,27 +65,34 @@ const AdminDashboard = () => {
     setScheduleEnd(business.endTime);
   }, [scheduleDate, businessHours]);
 
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = window.setTimeout(() => setToast(null), 3000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const showToast = (message: string, variant: 'success' | 'error') => {
+    setToast({ message, variant });
+  };
+
   const fetchBusinessHours = async () => {
     try {
       const response = await axios.get('/api/business-hours');
       const hours = response.data?.weeklyHours ?? [];
-      const defaults: BusinessHour[] = [
-        { dayOfWeek: 1, startTime: '09:00', endTime: '18:00' },
-        { dayOfWeek: 2, startTime: '09:00', endTime: '18:00' },
-        { dayOfWeek: 3, startTime: '09:00', endTime: '18:00' },
-        { dayOfWeek: 4, startTime: '09:00', endTime: '18:00' },
-        { dayOfWeek: 5, startTime: '09:00', endTime: '18:00' },
-        { dayOfWeek: 6, startTime: '00:00', endTime: '00:00', isClosed: true },
-        { dayOfWeek: 0, startTime: '00:00', endTime: '00:00', isClosed: true },
-      ];
-      const byDay = new Map<number, BusinessHour>();
-      defaults.forEach((entry) => byDay.set(entry.dayOfWeek, entry));
-      hours.forEach((entry: BusinessHour) => {
-        if (typeof entry?.dayOfWeek === 'number') {
-          byDay.set(entry.dayOfWeek, entry);
-        }
-      });
-      setBusinessHours(Array.from(byDay.values()));
+      if (hours.length === 0) {
+        const defaults: BusinessHour[] = [
+          { dayOfWeek: 1, startTime: '09:00', endTime: '18:00' },
+          { dayOfWeek: 2, startTime: '09:00', endTime: '18:00' },
+          { dayOfWeek: 3, startTime: '09:00', endTime: '18:00' },
+          { dayOfWeek: 4, startTime: '09:00', endTime: '18:00' },
+          { dayOfWeek: 5, startTime: '09:00', endTime: '18:00' },
+          { dayOfWeek: 6, startTime: '00:00', endTime: '00:00', isClosed: true },
+          { dayOfWeek: 0, startTime: '00:00', endTime: '00:00', isClosed: true },
+        ];
+        setBusinessHours(defaults);
+      } else {
+        setBusinessHours(hours);
+      }
     } catch (error) {
       console.error('Error fetching business hours:', error);
       setBusinessHoursError('Nie udało się pobrać godzin otwarcia.');
@@ -104,7 +139,17 @@ const AdminDashboard = () => {
   const isRangeValid = (start: string, end: string) => toMinutes(end) > toMinutes(start);
   const getBusinessHoursForDate = (dateKey: string) => {
     const day = parseDateKey(dateKey).getDay();
-    return businessHours.find((item) => item.dayOfWeek === day) ?? null;
+    const date = parseDateKey(dateKey);
+    const weekOfMonth = Math.ceil(date.getDate() / 7);
+    
+    // Najpierw szukamy godzin dla konkretnego tygodnia miesiąca
+    const weekSpecific = businessHours.find(
+      (item) => item.dayOfWeek === day && item.weekOfMonth === weekOfMonth
+    );
+    if (weekSpecific) return weekSpecific;
+    
+    // Jeśli nie ma, używamy domyślnych godzin (bez weekOfMonth)
+    return businessHours.find((item) => item.dayOfWeek === day && !item.weekOfMonth) ?? null;
   };
   const getDefaultBreakStart = (start: string, end: string, duration: number) => {
     const startMinutes = toMinutes(start);
@@ -123,12 +168,34 @@ const AdminDashboard = () => {
 
   const updateBusinessHour = (
     dayOfWeek: number,
-    field: 'startTime' | 'endTime' | 'isClosed',
-    value: string | boolean
+    field: 'startTime' | 'endTime' | 'isClosed' | 'weekOfMonth',
+    value: string | boolean | number | undefined
   ) => {
-    setBusinessHours((prev) =>
-      prev.map((entry) => (entry.dayOfWeek === dayOfWeek ? { ...entry, [field]: value } : entry))
-    );
+    setBusinessHours((prev) => {
+      const existing = prev.find(
+        (entry) => entry.dayOfWeek === dayOfWeek && entry.weekOfMonth === selectedWeekOfMonth
+      );
+      if (existing) {
+        return prev.map((entry) =>
+          entry.dayOfWeek === dayOfWeek && entry.weekOfMonth === selectedWeekOfMonth
+            ? { ...entry, [field]: value }
+            : entry
+        );
+      } else {
+        const defaultEntry = prev.find((entry) => entry.dayOfWeek === dayOfWeek && !entry.weekOfMonth) ?? {
+          dayOfWeek,
+          startTime: '09:00',
+          endTime: '18:00',
+          isClosed: false,
+        };
+        return [
+          ...prev.filter(
+            (entry) => !(entry.dayOfWeek === dayOfWeek && entry.weekOfMonth === selectedWeekOfMonth)
+          ),
+          { ...defaultEntry, [field]: value, weekOfMonth: selectedWeekOfMonth },
+        ];
+      }
+    });
   };
 
   const handleSaveBusinessHours = async () => {
@@ -136,9 +203,11 @@ const AdminDashboard = () => {
     setBusinessHoursError(null);
     try {
       await axios.put('/api/business-hours', { weeklyHours: businessHours });
+      showToast(t('toast.businessHoursSaved'), 'success');
     } catch (error) {
       console.error('Error saving business hours:', error);
       setBusinessHoursError('Nie udało się zapisać godzin otwarcia.');
+      showToast(t('toast.businessHoursSaveFailed'), 'error');
     } finally {
       setBusinessHoursSaving(false);
     }
@@ -183,14 +252,17 @@ const AdminDashboard = () => {
         breaks: !isClosed ? scheduleBreaks : [],
       });
       fetchEmployeeSchedule(scheduleDate);
+      showToast(t('toast.scheduleSaved'), 'success');
       return true;
     } catch (error: any) {
       if (error?.response?.status === 409 && error.response.data?.conflicts) {
         setScheduleError('Grafik koliduje z istniejącymi wizytami.');
+        showToast(t('toast.scheduleSaveConflict'), 'error');
         return false;
       }
       console.error('Error saving schedule:', error);
       setScheduleError('Nie udało się zapisać grafiku.');
+      showToast(t('toast.scheduleSaveFailed'), 'error');
       return false;
     }
   };
@@ -199,6 +271,71 @@ const AdminDashboard = () => {
     setBreaksSaving(true);
     await saveSchedule();
     setBreaksSaving(false);
+  };
+
+  const fetchAppointments = async () => {
+    try {
+      setAppointmentsLoading(true);
+      const response = await axios.get('/api/appointments');
+      setAppointments(response.data);
+    } catch (error) {
+      console.error('Error fetching appointments:', error);
+    } finally {
+      setAppointmentsLoading(false);
+    }
+  };
+
+  const handleDeleteAppointment = async (id: string) => {
+    if (window.confirm(t('appointment.confirmDelete'))) {
+      try {
+        await axios.delete(`/api/appointments/${id}`);
+        fetchAppointments();
+        setShowCalendarForm(false);
+        setSelectedAppointment(null);
+      } catch (error) {
+        console.error('Error deleting appointment:', error);
+        alert(t('appointment.failedToDelete'));
+      }
+    }
+  };
+
+  const handleSelectSlot = (slotInfo: { start: Date; end: Date }) => {
+    setSelectedSlot(slotInfo);
+    setSelectedAppointment(null);
+    setLockedSlotDuration(null);
+    setLockDateTime(false);
+    setShowCalendarForm(true);
+  };
+
+  const handleSelectEvent = (event: any) => {
+    const apt = event.resource as Appointment;
+    if (apt.status === 'available') {
+      const start = new Date(apt.date);
+      const end = new Date(start);
+      end.setMinutes(end.getMinutes() + apt.duration);
+      setSelectedSlot({ start, end });
+      setSelectedAppointment(null);
+      setLockedSlotDuration(apt.duration);
+      setLockDateTime(true);
+      setShowCalendarForm(true);
+      return;
+    }
+    if (apt.status === 'booked') {
+      setSelectedAppointment(apt);
+      setSelectedSlot(null);
+      setLockedSlotDuration(null);
+      setLockDateTime(false);
+      setShowCalendarForm(true);
+    }
+  };
+
+  const handleCalendarFormSuccess = () => {
+    setShowCalendarForm(false);
+    setSelectedSlot(null);
+    setSelectedAppointment(null);
+    setLockedSlotDuration(null);
+    setLockDateTime(false);
+    fetchAppointments();
   };
 
   const scheduleBusinessHours = getBusinessHoursForDate(scheduleDate);
@@ -232,6 +369,156 @@ const AdminDashboard = () => {
   };
   const weekdayOrder = [1, 2, 3, 4, 5, 6, 0];
 
+  const getWeekRanges = (year: number, month: number) => {
+    const lastDay = new Date(year, month + 1, 0);
+    const daysInMonth = lastDay.getDate();
+    const weeks: Array<{ week: number; start: Date; end: Date }> = [];
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    let currentWeek = 1;
+    let startDay = 1;
+    
+    while (startDay <= daysInMonth) {
+      const endDay = Math.min(startDay + 6, daysInMonth);
+      const weekEnd = new Date(year, month, endDay);
+      weekEnd.setHours(23, 59, 59, 999);
+      
+      // Dodaj tylko tygodnie, które są w przyszłości lub aktualne (koniec tygodnia jest dzisiaj lub później)
+      if (weekEnd >= today) {
+        weeks.push({
+          week: currentWeek,
+          start: new Date(year, month, startDay),
+          end: new Date(year, month, endDay),
+        });
+      }
+      
+      startDay = endDay + 1;
+      currentWeek++;
+    }
+    
+    return weeks;
+  };
+
+  const formatDateRange = (start: Date, end: Date) => {
+    const monthNames = [
+      'stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca',
+      'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'
+    ];
+    
+    const startDay = start.getDate();
+    const endDay = end.getDate();
+    const startMonth = monthNames[start.getMonth()];
+    const endMonth = monthNames[end.getMonth()];
+    
+    if (start.getMonth() === end.getMonth()) {
+      if (startDay === endDay) {
+        return `${startDay} ${startMonth}`;
+      }
+      return `${startDay} ${startMonth} - ${endDay} ${endMonth}`;
+    } else {
+      return `${startDay} ${startMonth} - ${endDay} ${endMonth}`;
+    }
+  };
+
+  const getMonthName = (month: number) => {
+    const monthNames = [
+      'Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec',
+      'Lipiec', 'Sierpień', 'Wrzesień', 'Październik', 'Listopad', 'Grudzień'
+    ];
+    return monthNames[month];
+  };
+
+  const weekRanges = getWeekRanges(selectedYear, selectedMonth);
+
+  const getWeekKey = (date: Date) => {
+    const d = new Date(date);
+    d.setHours(0, 0, 0, 0);
+    const day = d.getDay();
+    const diff = d.getDate() - day + (day === 0 ? -6 : 1); // adjust to Monday
+    const monday = new Date(d.setDate(diff));
+    return `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`;
+  };
+
+  const getDayKey = (date: Date) => {
+    const d = new Date(date);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
+  const groupAppointments = (appointments: Appointment[]) => {
+    const booked = appointments.filter((apt) => apt.status === 'booked');
+    
+    if (bookingsSortBy === 'day') {
+      const grouped = new Map<string, Appointment[]>();
+      booked.forEach((apt) => {
+        const key = getDayKey(new Date(apt.date));
+        if (!grouped.has(key)) {
+          grouped.set(key, []);
+        }
+        grouped.get(key)!.push(apt);
+      });
+      return Array.from(grouped.entries())
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([key, apts]) => {
+          const date = new Date(key);
+          const weekdayNames = ['Niedziela', 'Poniedziałek', 'Wtorek', 'Środa', 'Czwartek', 'Piątek', 'Sobota'];
+          const monthNames = [
+            'stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca',
+            'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'
+          ];
+          const weekday = weekdayNames[date.getDay()];
+          const day = date.getDate();
+          const month = monthNames[date.getMonth()];
+          const year = date.getFullYear();
+          return {
+            key,
+            label: `${weekday}, ${day} ${month} ${year}`,
+            appointments: apts.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()),
+          };
+        });
+    } else {
+      const grouped = new Map<string, Appointment[]>();
+      booked.forEach((apt) => {
+        const key = getWeekKey(new Date(apt.date));
+        if (!grouped.has(key)) {
+          grouped.set(key, []);
+        }
+        grouped.get(key)!.push(apt);
+      });
+      return Array.from(grouped.entries())
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([key, apts]) => {
+          const weekStart = new Date(key);
+          const weekEnd = new Date(weekStart);
+          weekEnd.setDate(weekEnd.getDate() + 6);
+          const monthNames = [
+            'stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca',
+            'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'
+          ];
+          const startDay = weekStart.getDate();
+          const startMonth = monthNames[weekStart.getMonth()];
+          const endDay = weekEnd.getDate();
+          const endMonth = monthNames[weekEnd.getMonth()];
+          const year = weekEnd.getFullYear();
+          
+          let label = '';
+          if (weekStart.getMonth() === weekEnd.getMonth()) {
+            label = `${startDay}-${endDay} ${startMonth} ${year}`;
+          } else {
+            label = `${startDay} ${startMonth} - ${endDay} ${endMonth} ${year}`;
+          }
+          
+          return {
+            key,
+            label,
+            appointments: apts.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()),
+          };
+        });
+    }
+  };
+
+  const groupedAppointments = groupAppointments(appointments);
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900">
@@ -242,42 +529,348 @@ const AdminDashboard = () => {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+      {toast && <Toast message={toast.message} variant={toast.variant} onClose={() => setToast(null)} />}
       <div className="container mx-auto px-4 py-8">
-        <AdminHeader
-          title={t('admin.title')}
-          onBack={() => navigate('/')}
-          onLogout={handleLogout}
-          backLabel={t('home.backToCalendar')}
-          logoutLabel={t('admin.logout')}
-        />
+        <div className="flex justify-between items-start mb-8">
+          <AdminHeader
+            title={t('admin.title')}
+            onBack={() => navigate('/')}
+            onLogout={handleLogout}
+            backLabel={t('home.back')}
+            logoutLabel={t('admin.logout')}
+          />
+          <DarkModeToggle />
+        </div>
 
-        <BusinessHoursSection
-          title="Godziny otwarcia biznesu"
-          weekdayOrder={weekdayOrder}
-          weekdayLabels={weekdayLabels}
-          businessHours={businessHours}
-          error={businessHoursError}
-          saving={businessHoursSaving}
-          onUpdate={updateBusinessHour}
-          onSave={handleSaveBusinessHours}
-        />
+        {/* Sekcja 1: Kalendarz */}
+        <div className="mt-8 bg-white dark:bg-gray-800 rounded-lg shadow-lg overflow-visible">
+          <button
+            onClick={() => setIsCalendarExpanded(!isCalendarExpanded)}
+            className="w-full flex items-center justify-between p-6 text-left hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+          >
+            <h2 className="flex items-center gap-2 text-xl font-semibold text-gray-800 dark:text-gray-200">
+              <span>Kalendarz</span>
+              <InfoTooltip content={t('onboarding.admin.calendarTooltip')} />
+            </h2>
+            <svg
+              className={`w-5 h-5 text-gray-500 dark:text-gray-400 transition-transform ${
+                isCalendarExpanded ? 'rotate-180' : ''
+              }`}
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M19 9l-7 7-7-7"
+              />
+            </svg>
+          </button>
+          {isCalendarExpanded && (
+            <div className="px-6 pb-6 space-y-4">
+              <OnboardingCallout
+                storageKey="onboarding.admin.calendar"
+                title={t('onboarding.admin.calendarTitle')}
+                description={t('onboarding.admin.calendarBody')}
+                ctaLabel={t('onboarding.gotIt')}
+              />
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div className="lg:col-span-2">
+                  <Calendar
+                    appointments={appointments}
+                    onSelectSlot={handleSelectSlot}
+                    onSelectEvent={handleSelectEvent}
+                  />
+                </div>
+                <div className="lg:col-span-1">
+                  {showCalendarForm ? (
+                    <div className="space-y-4">
+                      <BookingForm
+                        initialDate={selectedSlot?.start}
+                        initialTime={selectedSlot?.start.toTimeString().slice(0, 5)}
+                        appointment={selectedAppointment}
+                        lockDateTime={lockDateTime}
+                        lockedDuration={lockedSlotDuration ?? undefined}
+                        onSuccess={handleCalendarFormSuccess}
+                        onCancel={() => {
+                          setShowCalendarForm(false);
+                          setSelectedSlot(null);
+                          setSelectedAppointment(null);
+                          setLockedSlotDuration(null);
+                          setLockDateTime(false);
+                        }}
+                        onToast={(message, variant) => showToast(message, variant)}
+                      />
+                      {selectedAppointment && (
+                        <button
+                          onClick={() => handleDeleteAppointment(selectedAppointment._id)}
+                          className="w-full bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded-md transition-colors"
+                        >
+                          {t('appointment.deleteAppointment')}
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6">
+                      <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+                        {t('home.quickActions')}
+                      </h3>
+                      <p className="text-sm text-gray-600 dark:text-gray-400">
+                        {t('home.quickActionsDescription')}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
 
-        <BreaksSection
-          title="Przerwy w ciągu dnia"
-          scheduleDate={scheduleDate}
-          onScheduleDateChange={setScheduleDate}
-          scheduleBusinessHours={scheduleBusinessHours}
-          scheduleWarnings={scheduleWarnings}
-          scheduleBreaks={scheduleBreaks}
-          isBusinessClosed={isBusinessClosed}
-          scheduleError={scheduleError}
-          isSaveDisabled={isScheduleSaveDisabled}
-          saving={breaksSaving}
-          onAddBreak={handleAddBreak}
-          onUpdateBreak={handleUpdateBreak}
-          onRemoveBreak={handleRemoveBreak}
-          onSave={handleSaveBreaks}
-        />
+        {/* Sekcja 2: Nowa rezerwacja */}
+        <div className="mt-8 bg-white dark:bg-gray-800 rounded-lg shadow-lg overflow-visible">
+          <button
+            onClick={() => setIsNewAppointmentExpanded(!isNewAppointmentExpanded)}
+            className="w-full flex items-center justify-between p-6 text-left hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+          >
+            <h2 className="flex items-center gap-2 text-xl font-semibold text-gray-800 dark:text-gray-200">
+              <span>{t('admin.newAppointment')}</span>
+              <InfoTooltip content={t('onboarding.admin.newAppointmentTooltip')} />
+            </h2>
+            <svg
+              className={`w-5 h-5 text-gray-500 dark:text-gray-400 transition-transform ${
+                isNewAppointmentExpanded ? 'rotate-180' : ''
+              }`}
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M19 9l-7 7-7-7"
+              />
+            </svg>
+          </button>
+          {isNewAppointmentExpanded && (
+            <div className="px-6 pb-6 space-y-4">
+              <OnboardingCallout
+                storageKey="onboarding.admin.newAppointment"
+                title={t('onboarding.admin.newAppointmentTitle')}
+                description={t('onboarding.admin.newAppointmentBody')}
+                ctaLabel={t('onboarding.gotIt')}
+              />
+              {!showNewAppointmentForm ? (
+                <button
+                  onClick={() => setShowNewAppointmentForm(true)}
+                  className="w-full px-4 py-2 bg-purple-600 text-white rounded-md hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                >
+                  {t('home.newAppointment')}
+                </button>
+              ) : (
+                <BookingForm
+                  onSuccess={() => {
+                    setShowNewAppointmentForm(false);
+                    fetchAppointments();
+                  }}
+                  onCancel={() => setShowNewAppointmentForm(false)}
+                  onToast={(message, variant) => showToast(message, variant)}
+                />
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Sekcja 3: Godziny otwarcia i przerwy */}
+        <div className="mt-8 bg-white dark:bg-gray-800 rounded-lg shadow-lg overflow-visible">
+          <button
+            onClick={() => setIsScheduleExpanded(!isScheduleExpanded)}
+            className="w-full flex items-center justify-between p-6 text-left hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+          >
+            <h2 className="flex items-center gap-2 text-xl font-semibold text-gray-800 dark:text-gray-200">
+              <span>Godziny otwarcia i przerwy</span>
+              <InfoTooltip content={t('onboarding.admin.scheduleTooltip')} />
+            </h2>
+            <svg
+              className={`w-5 h-5 text-gray-500 dark:text-gray-400 transition-transform ${
+                isScheduleExpanded ? 'rotate-180' : ''
+              }`}
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M19 9l-7 7-7-7"
+              />
+            </svg>
+          </button>
+          {isScheduleExpanded && (
+            <div className="px-6 pb-6 space-y-8">
+              <BusinessHoursSection
+                title="Godziny otwarcia biznesu"
+                weekdayOrder={weekdayOrder}
+                weekdayLabels={weekdayLabels}
+                businessHours={businessHours}
+                error={businessHoursError}
+                saving={businessHoursSaving}
+                selectedWeekOfMonth={selectedWeekOfMonth}
+                selectedMonth={selectedMonth}
+                selectedYear={selectedYear}
+                weekRanges={weekRanges}
+                onWeekOfMonthChange={setSelectedWeekOfMonth}
+                onMonthChange={setSelectedMonth}
+                onYearChange={setSelectedYear}
+                onUpdate={updateBusinessHour}
+                onSave={handleSaveBusinessHours}
+                formatDateRange={formatDateRange}
+                getMonthName={getMonthName}
+              />
+
+              <BreaksSection
+                title="Przerwy w ciągu dnia"
+                scheduleDate={scheduleDate}
+                onScheduleDateChange={setScheduleDate}
+                scheduleBusinessHours={scheduleBusinessHours}
+                scheduleWarnings={scheduleWarnings}
+                scheduleBreaks={scheduleBreaks}
+                isBusinessClosed={isBusinessClosed}
+                scheduleError={scheduleError}
+                isSaveDisabled={isScheduleSaveDisabled}
+                saving={breaksSaving}
+                onAddBreak={handleAddBreak}
+                onUpdateBreak={handleUpdateBreak}
+                onRemoveBreak={handleRemoveBreak}
+                onSave={handleSaveBreaks}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Sekcja 4: Wszystkie rezerwacje */}
+        <div className="mt-8 bg-white dark:bg-gray-800 rounded-lg shadow-lg overflow-hidden">
+          <button
+            onClick={() => setIsBookingsExpanded(!isBookingsExpanded)}
+            className="w-full flex items-center justify-between p-6 text-left hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+          >
+            <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-200">
+              {t('bookings.title')}
+            </h2>
+            <svg
+              className={`w-5 h-5 text-gray-500 dark:text-gray-400 transition-transform ${
+                isBookingsExpanded ? 'rotate-180' : ''
+              }`}
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M19 9l-7 7-7-7"
+              />
+            </svg>
+          </button>
+          {isBookingsExpanded && (
+            <div className="px-6 pb-6">
+              <div className="mb-4 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <label className="text-sm text-gray-700 dark:text-gray-300">Sortuj według:</label>
+                  <select
+                    value={bookingsSortBy}
+                    onChange={(e) => setBookingsSortBy(e.target.value as 'day' | 'week')}
+                    className="px-3 py-1 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  >
+                    <option value="day">Dzień</option>
+                    <option value="week">Tydzień</option>
+                  </select>
+                </div>
+              </div>
+              {appointmentsLoading ? (
+                <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+                  {t('common.loading')}
+                </div>
+              ) : groupedAppointments.length === 0 ? (
+                <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+                  {t('bookings.noAppointments')}
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  {groupedAppointments.map((group) => (
+                    <div key={group.key}>
+                      <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-3 pb-2 border-b border-gray-200 dark:border-gray-700">
+                        {group.label}
+                      </h3>
+                      <div className="overflow-x-auto">
+                        <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                          <thead className="bg-gray-50 dark:bg-gray-700">
+                            <tr>
+                              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                                {t('bookings.service')}
+                              </th>
+                              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                                {t('bookings.duration')}
+                              </th>
+                              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                                {t('bookings.date')}
+                              </th>
+                              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                                {t('bookings.time')}
+                              </th>
+                              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                                {t('bookings.email')}
+                              </th>
+                              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                                {t('common.actions')}
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                            {group.appointments.map((apt) => (
+                              <tr key={apt._id} className="hover:bg-gray-50 dark:hover:bg-gray-700">
+                                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
+                                  {getServiceName(apt.service)}
+                                </td>
+                                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
+                                  {apt.duration} {t('form.minutes')}
+                                </td>
+                                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
+                                  {new Date(apt.date).toLocaleDateString()}
+                                </td>
+                                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
+                                  {new Date(apt.date).toLocaleTimeString('pl-PL', {
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })}
+                                </td>
+                                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
+                                  {apt.customerEmail}
+                                </td>
+                                <td className="px-6 py-4 whitespace-nowrap text-sm">
+                                  <button
+                                    onClick={() => handleDeleteAppointment(apt._id)}
+                                    className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300"
+                                  >
+                                    {t('common.delete')}
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

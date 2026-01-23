@@ -15,10 +15,10 @@
   "home": {
     "allBookings": "Wszystkie rezerwacje",
     "newAppointment": "Nowa rezerwacja",
-    "quickActions": "Szybkie akcje",
-    "quickActionsDescription": "Kliknij na kalendarzu, aby wybrać termin, lub kliknij \"Nowa rezerwacja\", aby utworzyć rezerwację.",
+    "quickActions": "Podgląd kalendarza",
+    "quickActionsDescription": "Możesz przeglądać dostępne umówione wizyty w kalendarzu. Kliknij na termin, aby edytować rezerwację.",
     "quickActionsDescriptionAvailability": "Kliknij dostępny termin w kalendarzu, aby wybrać usługę.",
-    "backToCalendar": "Powrót do kalendarza"
+    "back": "Powrót"
   },
   "bookings": {
     "title": "Wszystkie rezerwacje",
@@ -36,10 +36,29 @@
     "duration": "Czas trwania",
     "date": "Data",
     "time": "Godzina",
+    "firstName": "Imię",
+    "firstNamePlaceholder": "Jan",
+    "lastName": "Nazwisko",
+    "lastNamePlaceholder": "Kowalski",
     "customerEmail": "Email klienta",
+    "phoneNumber": "Numer telefonu",
+    "phoneNumberPlaceholder": "+48123456789",
+    "notes": "Uwagi",
+    "notesPlaceholder": "Dodatkowe notatki (opcjonalne)",
     "bookAppointment": "Zarezerwuj wizytę",
     "minutes": "minut",
-    "failedToSave": "Nie udało się zapisać rezerwacji. Spróbuj ponownie."
+    "failedToSave": "Nie udało się zapisać rezerwacji. Spróbuj ponownie.",
+    "phoneNumberRequired": "Numer telefonu jest wymagany.",
+    "invalidEmail": "Nieprawidłowy adres email.",
+    "firstNameRequired": "Imię jest wymagane.",
+    "lastNameRequired": "Nazwisko jest wymagane.",
+    "invalidService": "Nieprawidłowa usługa.",
+    "invalidDuration": "Czas trwania musi być dodatnią liczbą (minuty).",
+    "durationMismatch": "Czas trwania nie pasuje do wybranej usługi.",
+    "outsideAvailability": "Termin jest poza grafikiem.",
+    "overlappingAppointment": "Termin nakłada się na inną rezerwację.",
+    "slotAlreadyBooked": "Ten termin jest już zajęty.",
+    "timeConflict": "Termin koliduje z dostępnością."
   },
   "appointment": {
     "deleteAppointment": "Usuń rezerwację",
@@ -67,7 +86,43 @@
     "editSlot": "Edytuj slot",
     "blockSlot": "Blokuj slot",
     "addAvailability": "Dodaj dostępność",
-    "removeAvailability": "Usuń dostępność"
+    "removeAvailability": "Usuń dostępność",
+    "newAppointment": "Nowa rezerwacja"
+  },
+  "onboarding": {
+    "gotIt": "Rozumiem",
+    "home": {
+      "title": "Zacznij od rezerwacji",
+      "body": "Wybierz \"Nowa rezerwacja\", aby utworzyć wizytę, albo przejdź do Admina, aby zarządzać dostępnością.",
+      "adminTooltip": "Panel administratora służy do zarządzania dostępnością i rezerwacjami.",
+      "newAppointmentTooltip": "Rozpocznij proces rezerwacji nowej wizyty."
+    },
+    "form": {
+      "title": "Uzupełnij szczegóły",
+      "body": "Wybierz usługę, datę i godzinę, następnie dodaj dane klienta i zapisz.",
+      "serviceTooltip": "Wybierz rodzaj usługi — czas trwania uzupełnia się automatycznie.",
+      "dateTooltip": "Wybierz datę wizyty (tylko przyszłe terminy).",
+      "timeTooltip": "Wybierz dostępny czas lub wpisz go ręcznie.",
+      "notesTooltip": "Opcjonalne uwagi do wizyty."
+    },
+    "admin": {
+      "calendarTitle": "Podgląd kalendarza",
+      "calendarBody": "Kliknij wolny termin, aby dodać wizytę, lub zajęty, aby ją edytować.",
+      "calendarTooltip": "Kalendarz to główne miejsce planowania dnia.",
+      "newAppointmentTitle": "Szybka rezerwacja",
+      "newAppointmentBody": "Użyj formularza, gdy znasz już szczegóły wizyty.",
+      "newAppointmentTooltip": "Dodaj rezerwację bez wybierania terminu w kalendarzu.",
+      "scheduleTooltip": "Ustaw godziny pracy i przerwy, aby sterować dostępnością."
+    }
+  },
+  "toast": {
+    "appointmentSaved": "Rezerwacja została zapisana.",
+    "appointmentSaveFailed": "Nie udało się zapisać rezerwacji.",
+    "businessHoursSaved": "Godziny otwarcia zostały zapisane.",
+    "businessHoursSaveFailed": "Nie udało się zapisać godzin otwarcia.",
+    "scheduleSaved": "Grafik został zapisany.",
+    "scheduleSaveFailed": "Nie udało się zapisać grafiku.",
+    "scheduleSaveConflict": "Grafik koliduje z istniejącymi wizytami."
   },
   "calendar": {
     "availableSlot": "Dostępne"

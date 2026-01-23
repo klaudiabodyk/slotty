@@ -7,9 +7,13 @@ export interface IAppointment extends Document {
   service: ServiceId;
   duration: number;
   customerEmail: string;
+  phoneNumber: string;
+  firstName: string;
+  lastName: string;
   date: Date;
   status: 'available' | 'booked' | 'cancelled' | 'blocked';
   employeeId?: string;
+  notes?: string;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -31,6 +35,21 @@ const AppointmentSchema = new Schema<IAppointment>(
       trim: true,
       lowercase: true,
     },
+    phoneNumber: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    firstName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    lastName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
     date: {
       type: Date,
       required: true,
@@ -45,6 +64,11 @@ const AppointmentSchema = new Schema<IAppointment>(
       type: String,
       default: 'default',
       index: true,
+    },
+    notes: {
+      type: String,
+      required: false,
+      trim: true,
     },
   },
   {

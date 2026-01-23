@@ -1,7 +1,9 @@
 import type { Service } from '../../../../data/services';
+import InfoTooltip from '../../../InfoTooltip/InfoTooltip';
 
 interface ServiceFieldProps {
   label: string;
+  tooltip?: string;
   serviceId: string;
   services: Service[];
   onChange: (value: string) => void;
@@ -13,6 +15,7 @@ interface ServiceFieldProps {
 
 export default function ServiceField({
   label,
+  tooltip,
   serviceId,
   services,
   onChange,
@@ -23,8 +26,9 @@ export default function ServiceField({
 }: ServiceFieldProps) {
   return (
     <div>
-      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-        {label}
+      <label className="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+        <span>{label}</span>
+        {tooltip && <InfoTooltip content={tooltip} />}
       </label>
       <select
         value={serviceId}
@@ -39,9 +43,9 @@ export default function ServiceField({
           </option>
         ))}
       </select>
-      {error && <p className="text-red-500 text-xs mt-1">{error}</p>}
+      {error && <p className="text-red-500 dark:text-red-400 text-xs mt-1">{error}</p>}
       {isDurationLocked && services.length === 0 && noServicesMessage && (
-        <p className="text-red-500 text-xs mt-1">{noServicesMessage}</p>
+        <p className="text-red-500 dark:text-red-400 text-xs mt-1">{noServicesMessage}</p>
       )}
     </div>
   );

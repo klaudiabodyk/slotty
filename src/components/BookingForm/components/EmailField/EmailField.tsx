@@ -27,7 +27,7 @@ export default function EmailField({
           error ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
         }`}
       />
-      {error && <p className="text-red-500 text-xs mt-1">{error}</p>}
+      {error && <p className="text-red-500 dark:text-red-400 text-xs mt-1">{error}</p>}
     </div>
   );
 }

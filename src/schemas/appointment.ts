@@ -9,9 +9,13 @@ export const appointmentSchema = z.object({
   }),
   duration: z.number().positive('Duration must be a positive number (minutes)'),
   customerEmail: z.string().email('Invalid email address'),
+  phoneNumber: z.string().min(1, 'Phone number is required'),
+  firstName: z.string().min(1, 'First name is required'),
+  lastName: z.string().min(1, 'Last name is required'),
   date: z.string().or(z.date()).transform((val) => new Date(val)),
   employeeId: z.string().optional(),
   status: z.enum(['available', 'booked', 'cancelled', 'blocked']).optional(),
+  notes: z.string().optional(),
 }).superRefine((data, ctx) => {
   const service = SERVICES.find((item) => item.id === data.service);
   if (!service) {

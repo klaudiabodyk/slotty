@@ -48,6 +48,7 @@ type BusinessHour = {
   startTime: string;
   endTime: string;
   isClosed?: boolean;
+  weekOfMonth?: number; // 1-5 (tydzień miesiąca, undefined = wszystkie tygodnie)
 };
 type ScheduleBreak = {
   startTime: string;
@@ -71,9 +72,13 @@ const memoryAppointments: Array<{
   service: ServiceId;
   duration: number;
   customerEmail: string;
+  phoneNumber: string;
+  firstName: string;
+  lastName: string;
   date: Date;
   status: 'available' | 'booked' | 'cancelled' | 'blocked';
   employeeId?: string;
+  notes?: string;
   createdAt: Date;
   updatedAt: Date;
 }> = [];
@@ -257,9 +262,23 @@ const getBusinessHoursConfig = async (): Promise<BusinessHour[]> => {
   return doc.weeklyHours as BusinessHour[];
 };
 
-const getBusinessHoursForWeekday = async (weekday: Weekday) => {
+const getBusinessHoursForWeekday = async (weekday: Weekday, dateKey?: string) => {
   const weeklyHours = await getBusinessHoursConfig();
-  const entry = weeklyHours.find((item) => item.dayOfWeek === weekday);
+  let weekOfMonth: number | undefined;
+  
+  if (dateKey) {
+    const date = new Date(`${dateKey}T00:00:00`);
+    weekOfMonth = Math.ceil(date.getDate() / 7);
+    
+    // Najpierw szukamy godzin dla konkretnego tygodnia miesiąca
+    const weekSpecific = weeklyHours.find(
+      (item) => item.dayOfWeek === weekday && item.weekOfMonth === weekOfMonth
+    );
+    if (weekSpecific && !weekSpecific.isClosed) return weekSpecific;
+  }
+  
+  // Jeśli nie ma, używamy domyślnych godzin (bez weekOfMonth)
+  const entry = weeklyHours.find((item) => item.dayOfWeek === weekday && !item.weekOfMonth);
   if (!entry || entry.isClosed) return null;
   return entry;
 };
@@ -286,7 +305,7 @@ const resolveScheduleForDate = async (employeeId: string, dateKey: string, weekd
       source: 'employee' as const,
     };
   }
-  const businessHours = await getBusinessHoursForWeekday(weekday);
+  const businessHours = await getBusinessHoursForWeekday(weekday, dateKey);
   if (!businessHours) return null;
   return {
     startTime: businessHours.startTime,
@@ -534,7 +553,7 @@ router.put('/employees/:employeeId/schedule', async (req: Request, res: Response
     }
     const dateKey = date.length === 10 ? date : formatDateKey(new Date(date));
     const weekday = new Date(`${dateKey}T00:00:00`).getDay() as Weekday;
-    const businessHours = await getBusinessHoursForWeekday(weekday);
+    const businessHours = await getBusinessHoursForWeekday(weekday, dateKey);
     if (status === 'working') {
       if (!isTimeRangeValid(startTime, endTime)) {
         return res.status(400).json({ error: 'Invalid schedule time range' });
@@ -854,6 +873,9 @@ router.put('/admin/slots', async (req: Request, res: Response) => {
         service: SERVICE_IDS[0],
         duration,
         customerEmail: 'admin@salon.pl',
+        phoneNumber: '+48123456789',
+        firstName: 'Admin',
+        lastName: 'Salon',
         employeeId,
         createdAt: now,
         updatedAt: now,
@@ -891,6 +913,9 @@ router.put('/admin/slots', async (req: Request, res: Response) => {
         service: SERVICE_IDS[0],
         duration,
         customerEmail: 'admin@salon.pl',
+        phoneNumber: '+48123456789',
+        firstName: 'Admin',
+        lastName: 'Salon',
         employeeId,
       });
       await appointment.save();
@@ -954,7 +979,7 @@ router.get('/appointments', async (req: Request, res: Response) => {
 router.post('/appointments', async (req: Request, res: Response) => {
   try {
     const validatedData = appointmentSchema.parse(req.body);
-    const { service, duration, customerEmail, date, employeeId } = validatedData;
+    const { service, duration, customerEmail, phoneNumber, firstName, lastName, date, employeeId, notes } = validatedData;
     const resolvedEmployeeId = employeeId ?? DEFAULT_EMPLOYEE_ID;
     const dateKey = formatDateKey(date);
     const schedule = await resolveScheduleForDate(
@@ -989,9 +1014,13 @@ router.post('/appointments', async (req: Request, res: Response) => {
           service,
           duration,
           customerEmail,
+          phoneNumber,
+          firstName,
+          lastName,
           employeeId: resolvedEmployeeId,
           status: 'booked' as const,
           date,
+          notes: notes || undefined,
           updatedAt: now,
         };
         memoryAppointments[index] = updated;
@@ -1002,9 +1031,13 @@ router.post('/appointments', async (req: Request, res: Response) => {
         service,
         duration,
         customerEmail,
+        phoneNumber,
+        firstName,
+        lastName,
         employeeId: resolvedEmployeeId,
         status: 'booked' as const,
         date,
+        notes: notes || undefined,
         createdAt: now,
         updatedAt: now,
       };
@@ -1017,6 +1050,9 @@ router.post('/appointments', async (req: Request, res: Response) => {
       appointment.service = service;
       appointment.duration = duration;
       appointment.customerEmail = customerEmail;
+      appointment.phoneNumber = phoneNumber;
+      appointment.firstName = firstName;
+      appointment.lastName = lastName;
       appointment.date = date;
       appointment.status = 'booked';
       appointment.employeeId = resolvedEmployeeId;
@@ -1029,9 +1065,13 @@ router.post('/appointments', async (req: Request, res: Response) => {
       service,
       duration,
       customerEmail,
+      phoneNumber,
+      firstName,
+      lastName,
       employeeId: resolvedEmployeeId,
       status: 'booked',
       date,
+      notes: notes || undefined,
     });
     res.status(201).json(appointment);
   } catch (error) {
@@ -1039,6 +1079,78 @@ router.post('/appointments', async (req: Request, res: Response) => {
       return res.status(400).json({ error: (error as any).errors });
     }
     res.status(500).json({ error: 'Failed to create appointment' });
+  }
+});
+
+router.put('/appointments/:id', async (req: Request, res: Response) => {
+  try {
+    const validatedData = appointmentSchema.parse(req.body);
+    const { service, duration, customerEmail, phoneNumber, firstName, lastName, date, employeeId, notes } = validatedData;
+    const resolvedEmployeeId = employeeId ?? DEFAULT_EMPLOYEE_ID;
+    const dateKey = formatDateKey(date);
+    const schedule = await resolveScheduleForDate(
+      resolvedEmployeeId,
+      dateKey,
+      date.getDay() as Weekday
+    );
+    if (!isWithinSchedule(date, duration, schedule)) {
+      return res.status(409).json({ error: 'Requested time is outside availability' });
+    }
+
+    const hasOverlap = await checkOverlap(
+      date,
+      duration,
+      req.params.id,
+      ['booked', 'blocked'],
+      resolvedEmployeeId
+    );
+    if (hasOverlap) {
+      return res.status(409).json({ error: 'Time slot overlaps with existing appointment' });
+    }
+
+    if (useMemoryStore) {
+      const index = memoryAppointments.findIndex((appt) => appt._id === req.params.id);
+      if (index === -1) return res.status(404).json({ error: 'Appointment not found' });
+      const now = new Date();
+      const updated = {
+        ...memoryAppointments[index],
+        service,
+        duration,
+        customerEmail,
+        phoneNumber,
+        firstName,
+        lastName,
+        employeeId: resolvedEmployeeId,
+        date,
+        notes: notes || undefined,
+        updatedAt: now,
+      };
+      memoryAppointments[index] = updated;
+      return res.json(updated);
+    }
+
+    const appointment = await Appointment.findByIdAndUpdate(
+      req.params.id,
+      {
+        service,
+        duration,
+        customerEmail,
+        phoneNumber,
+        firstName,
+        lastName,
+        employeeId: resolvedEmployeeId,
+        date,
+        notes: notes || undefined,
+      },
+      { new: true }
+    );
+    if (!appointment) return res.status(404).json({ error: 'Appointment not found' });
+    res.json(appointment);
+  } catch (error) {
+    if (error instanceof Error && 'name' in error && error.name === 'ZodError') {
+      return res.status(400).json({ error: (error as any).errors });
+    }
+    res.status(500).json({ error: 'Failed to update appointment' });
   }
 });
 

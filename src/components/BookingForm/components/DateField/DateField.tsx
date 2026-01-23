@@ -1,5 +1,8 @@
+import InfoTooltip from '../../../InfoTooltip/InfoTooltip';
+
 interface DateFieldProps {
   label: string;
+  tooltip?: string;
   value: string;
   min: string;
   disabled: boolean;
@@ -9,6 +12,7 @@ interface DateFieldProps {
 
 export default function DateField({
   label,
+  tooltip,
   value,
   min,
   disabled,
@@ -17,8 +21,9 @@ export default function DateField({
 }: DateFieldProps) {
   return (
     <div>
-      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-        {label}
+      <label className="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+        <span>{label}</span>
+        {tooltip && <InfoTooltip content={tooltip} />}
       </label>
       <input
         type="date"
@@ -30,7 +35,7 @@ export default function DateField({
           error ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
         }`}
       />
-      {error && <p className="text-red-500 text-xs mt-1">{error}</p>}
+      {error && <p className="text-red-500 dark:text-red-400 text-xs mt-1">{error}</p>}
     </div>
   );
 }
