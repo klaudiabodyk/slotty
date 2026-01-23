@@ -276,6 +276,12 @@ router.use(async (req, res, next) => {
     await expirePendingAppointments();
     next();
   } catch (error) {
+    const err = error as Error & { name?: string; code?: string };
+    console.error('Database connection failed:', {
+      name: err?.name,
+      message: err?.message,
+      code: err?.code,
+    });
     res.status(500).json({ error: 'Database connection failed' });
   }
 });
@@ -914,6 +920,12 @@ router.get('/availability', async (req: Request, res: Response) => {
       }))
     );
   } catch (error) {
+    const err = error as Error & { name?: string; code?: string };
+    console.error('Failed to compute availability:', {
+      name: err?.name,
+      message: err?.message,
+      code: err?.code,
+    });
     res.status(500).json({ error: 'Failed to compute availability' });
   }
 });
