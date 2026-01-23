@@ -14,8 +14,9 @@ export const appointmentSchema = z.object({
   lastName: z.string().min(1, 'Last name is required'),
   date: z.string().or(z.date()).transform((val) => new Date(val)),
   employeeId: z.string().optional(),
-  status: z.enum(['available', 'booked', 'cancelled', 'blocked']).optional(),
+  status: z.enum(['available', 'booked', 'cancelled', 'blocked', 'pending']).optional(),
   notes: z.string().optional(),
+  requireSmsConfirmation: z.boolean().optional(),
 }).superRefine((data, ctx) => {
   const service = SERVICES.find((item) => item.id === data.service);
   if (!service) {

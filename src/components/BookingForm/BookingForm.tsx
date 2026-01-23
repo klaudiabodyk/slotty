@@ -25,6 +25,7 @@ interface BookingFormProps {
   appointment?: Appointment | null;
   lockDateTime?: boolean;
   lockedDuration?: number;
+  requireSmsConfirmation?: boolean;
   onSuccess?: () => void;
   onCancel?: () => void;
   onToast?: (message: string, variant: 'success' | 'error') => void;
@@ -36,6 +37,7 @@ export default function BookingForm({
   appointment,
   lockDateTime,
   lockedDuration,
+  requireSmsConfirmation = false,
   onSuccess,
   onCancel,
   onToast,
@@ -66,8 +68,17 @@ export default function BookingForm({
   const [toast, setToast] = useState<{ message: string; variant: 'success' | 'error' } | null>(
     null
   );
+  const [smsConfirmation, setSmsConfirmation] = useState<{
+    appointmentId: string;
+    expiresAt?: string;
+  } | null>(null);
+  const [smsCode, setSmsCode] = useState('');
+  const [smsError, setSmsError] = useState<string | null>(null);
+  const [smsConfirming, setSmsConfirming] = useState(false);
 
   const isDurationLocked = typeof lockedDuration === 'number';
+  const shouldRequestSmsConfirmation = Boolean(requireSmsConfirmation) && !appointment;
+  const isAwaitingSmsConfirmation = Boolean(smsConfirmation);
 
   const availableServices = useMemo(() => {
     if (!isDurationLocked) return SERVICES;
@@ -163,8 +174,47 @@ export default function BookingForm({
     return message;
   };
 
+  const handleConfirmSms = async () => {
+    if (!smsConfirmation) return;
+    const trimmedCode = smsCode.trim();
+    if (!trimmedCode) {
+      setSmsError(t('form.smsCodeRequired'));
+      return;
+    }
+    setSmsConfirming(true);
+    setSmsError(null);
+    try {
+      await axios.post(`/api/appointments/${smsConfirmation.appointmentId}/confirm-sms`, {
+        code: trimmedCode,
+      });
+      setSmsConfirmation(null);
+      setSmsCode('');
+      showToast(t('toast.smsConfirmed'), 'success');
+      onSuccess?.();
+    } catch (err: any) {
+      const responseStatus = err?.response?.status;
+      const responseError = err?.response?.data?.error;
+      let message = t('form.smsCodeFailed');
+      if (responseStatus === 400 && responseError === 'Invalid confirmation code') {
+        message = t('form.smsCodeInvalid');
+      } else if (responseStatus === 410 || responseError === 'Confirmation code expired') {
+        message = t('form.smsCodeExpired');
+      }
+      setSmsError(message);
+      showToast(message, 'error');
+    } finally {
+      setSmsConfirming(false);
+    }
+  };
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    
+    // Prevent form submission when awaiting SMS confirmation
+    if (isAwaitingSmsConfirmation) {
+      return;
+    }
+    
     setError(null);
     setFieldErrors({});
     setLoading(true);
@@ -185,6 +235,7 @@ export default function BookingForm({
         customerEmail,
         phoneNumber,
         ...(notes.trim() && { notes: notes.trim() }),
+        ...(shouldRequestSmsConfirmation && { requireSmsConfirmation: true }),
       };
 
       appointmentSchema.parse(appointmentData);
@@ -192,7 +243,17 @@ export default function BookingForm({
       if (appointment) {
         await axios.put(`/api/appointments/${appointment._id}`, appointmentData);
       } else {
-        await axios.post('/api/appointments', appointmentData);
+        const response = await axios.post('/api/appointments', appointmentData);
+        if (response.data?.confirmationRequired) {
+          setSmsConfirmation({
+            appointmentId: response.data.appointmentId,
+            expiresAt: response.data.expiresAt,
+          });
+          setSmsCode('');
+          setSmsError(null);
+          showToast(t('toast.smsCodeSent'), 'success');
+          return;
+        }
       }
 
       showToast(t('toast.appointmentSaved'), 'success');
@@ -259,6 +320,43 @@ export default function BookingForm({
           ctaLabel={t('onboarding.gotIt')}
         />
         <FormError message={error} />
+        {smsConfirmation && (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-amber-900">
+            <h3 className="text-sm font-semibold">{t('form.smsConfirmationTitle')}</h3>
+            <p className="mt-1 text-sm">{t('form.smsConfirmationMessage')}</p>
+            <div className="mt-3 space-y-2">
+              <label className="block text-sm font-medium text-amber-900">
+                {t('form.smsCodeLabel')}
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={smsCode}
+                onChange={(event) => setSmsCode(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (!smsConfirming && smsCode.trim()) {
+                      handleConfirmSms();
+                    }
+                  }
+                }}
+                placeholder={t('form.smsCodePlaceholder')}
+                className="w-full px-3 py-2 border border-amber-200 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500"
+              />
+            </div>
+            {smsError && <p className="mt-2 text-sm text-red-600">{smsError}</p>}
+            <button
+              type="button"
+              onClick={handleConfirmSms}
+              disabled={smsConfirming || !smsCode.trim()}
+              className="mt-3 w-full bg-amber-600 hover:bg-amber-700 text-white font-medium py-2 px-4 rounded-md transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {smsConfirming ? t('form.smsConfirming') : t('form.smsConfirmButton')}
+            </button>
+          </div>
+        )}
 
       <ServiceField
         label={t('form.service')}
@@ -342,7 +440,7 @@ export default function BookingForm({
 
       <FormActions
         isSubmitting={loading}
-        isSubmitDisabled={loading || availableServices.length === 0}
+        isSubmitDisabled={loading || availableServices.length === 0 || isAwaitingSmsConfirmation}
         submitLabel={appointment ? t('common.update') : t('form.bookAppointment')}
         savingLabel={t('common.saving')}
         cancelLabel={t('common.cancel')}

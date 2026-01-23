@@ -320,7 +320,7 @@ const AdminDashboard = () => {
       setShowCalendarForm(true);
       return;
     }
-    if (apt.status === 'booked') {
+    if (apt.status === 'booked' || apt.status === 'pending') {
       setSelectedAppointment(apt);
       setSelectedSlot(null);
       setLockedSlotDuration(null);
@@ -446,7 +446,7 @@ const AdminDashboard = () => {
   };
 
   const groupAppointments = (appointments: Appointment[]) => {
-    const booked = appointments.filter((apt) => apt.status === 'booked');
+    const booked = appointments.filter((apt) => apt.status === 'booked' || apt.status === 'pending');
     
     if (bookingsSortBy === 'day') {
       const grouped = new Map<string, Appointment[]>();
@@ -593,6 +593,7 @@ const AdminDashboard = () => {
                         appointment={selectedAppointment}
                         lockDateTime={lockDateTime}
                         lockedDuration={lockedSlotDuration ?? undefined}
+                        requireSmsConfirmation={false}
                         onSuccess={handleCalendarFormSuccess}
                         onCancel={() => {
                           setShowCalendarForm(false);
@@ -677,6 +678,7 @@ const AdminDashboard = () => {
                   }}
                   onCancel={() => setShowNewAppointmentForm(false)}
                   onToast={(message, variant) => showToast(message, variant)}
+                  requireSmsConfirmation={false}
                 />
               )}
             </div>
@@ -835,6 +837,7 @@ const AdminDashboard = () => {
                               <tr key={apt._id} className="hover:bg-gray-50 dark:hover:bg-gray-700">
                                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
                                   {getServiceName(apt.service)}
+                                  {apt.status === 'pending' ? ` (${t('bookings.pending')})` : ''}
                                 </td>
                                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
                                   {apt.duration} {t('form.minutes')}

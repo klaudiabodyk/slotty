@@ -9,7 +9,7 @@ export type Appointment = {
   firstName: string;
   lastName: string;
   date: string | Date;
-  status: 'available' | 'booked' | 'cancelled' | 'blocked';
+  status: 'available' | 'booked' | 'cancelled' | 'blocked' | 'pending';
   employeeId?: string;
   notes?: string;
   createdAt?: string | Date;

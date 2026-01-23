@@ -27,7 +27,8 @@
     "duration": "Czas trwania",
     "date": "Data",
     "time": "Godzina",
-    "email": "Email"
+    "email": "Email",
+    "pending": "oczekuje na potwierdzenie"
   },
   "form": {
     "newAppointment": "Nowa rezerwacja",
@@ -58,7 +59,17 @@
     "outsideAvailability": "Termin jest poza grafikiem.",
     "overlappingAppointment": "Termin nakłada się na inną rezerwację.",
     "slotAlreadyBooked": "Ten termin jest już zajęty.",
-    "timeConflict": "Termin koliduje z dostępnością."
+    "timeConflict": "Termin koliduje z dostępnością.",
+    "smsConfirmationTitle": "Potwierdź rezerwację",
+    "smsConfirmationMessage": "Wpisz kod SMS wysłany na telefon, aby potwierdzić rezerwację.",
+    "smsCodeLabel": "Kod SMS",
+    "smsCodePlaceholder": "Wpisz kod",
+    "smsConfirmButton": "Potwierdź rezerwację",
+    "smsConfirming": "Potwierdzanie...",
+    "smsCodeRequired": "Wpisz kod SMS.",
+    "smsCodeInvalid": "Kod SMS jest nieprawidłowy.",
+    "smsCodeExpired": "Kod SMS wygasł. Utwórz nową rezerwację.",
+    "smsCodeFailed": "Nie udało się potwierdzić rezerwacji. Spróbuj ponownie."
   },
   "appointment": {
     "deleteAppointment": "Usuń rezerwację",
@@ -122,9 +133,12 @@
     "businessHoursSaveFailed": "Nie udało się zapisać godzin otwarcia.",
     "scheduleSaved": "Grafik został zapisany.",
     "scheduleSaveFailed": "Nie udało się zapisać grafiku.",
-    "scheduleSaveConflict": "Grafik koliduje z istniejącymi wizytami."
+    "scheduleSaveConflict": "Grafik koliduje z istniejącymi wizytami.",
+    "smsCodeSent": "Wysłano kod SMS. Wpisz go, aby potwierdzić rezerwację.",
+    "smsConfirmed": "Rezerwacja została potwierdzona."
   },
   "calendar": {
-    "availableSlot": "Dostępne"
+    "availableSlot": "Dostępne",
+    "pendingConfirmation": "Oczekuje na potwierdzenie"
   }
 }

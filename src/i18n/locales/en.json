@@ -27,7 +27,8 @@
     "duration": "Duration",
     "date": "Date",
     "time": "Time",
-    "email": "Email"
+    "email": "Email",
+    "pending": "pending confirmation"
   },
   "form": {
     "newAppointment": "New Appointment",
@@ -58,7 +59,17 @@
     "outsideAvailability": "The time is outside availability.",
     "overlappingAppointment": "The time overlaps another appointment.",
     "slotAlreadyBooked": "This slot is already booked.",
-    "timeConflict": "The time conflicts with availability."
+    "timeConflict": "The time conflicts with availability.",
+    "smsConfirmationTitle": "Confirm your booking",
+    "smsConfirmationMessage": "Enter the SMS code sent to your phone to confirm the booking.",
+    "smsCodeLabel": "SMS code",
+    "smsCodePlaceholder": "Enter the code",
+    "smsConfirmButton": "Confirm booking",
+    "smsConfirming": "Confirming...",
+    "smsCodeRequired": "Enter the SMS code.",
+    "smsCodeInvalid": "The SMS code is invalid.",
+    "smsCodeExpired": "The SMS code has expired. Please create a new booking.",
+    "smsCodeFailed": "Could not confirm the booking. Please try again."
   },
   "appointment": {
     "deleteAppointment": "Delete Appointment",
@@ -122,9 +133,12 @@
     "businessHoursSaveFailed": "Could not save business hours.",
     "scheduleSaved": "Schedule saved.",
     "scheduleSaveFailed": "Could not save the schedule.",
-    "scheduleSaveConflict": "Schedule conflicts with existing appointments."
+    "scheduleSaveConflict": "Schedule conflicts with existing appointments.",
+    "smsCodeSent": "SMS code sent. Enter it to confirm the booking.",
+    "smsConfirmed": "Booking confirmed."
   },
   "calendar": {
-    "availableSlot": "Available"
+    "availableSlot": "Available",
+    "pendingConfirmation": "Pending confirmation"
   }
 }
