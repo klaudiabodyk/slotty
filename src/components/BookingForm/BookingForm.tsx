@@ -1,4 +1,4 @@
-import { useState, FormEvent, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import { appointmentSchema } from '../../schemas/appointment';

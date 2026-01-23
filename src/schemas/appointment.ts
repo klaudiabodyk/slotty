@@ -5,7 +5,7 @@ const serviceIds = SERVICE_IDS as [string, ...string[]];
 
 export const appointmentSchema = z.object({
   service: z.enum(serviceIds, {
-    errorMap: () => ({ message: 'Invalid service.' }),
+    message: 'Invalid service.',
   }),
   duration: z.number().positive('Duration must be a positive number (minutes)'),
   customerEmail: z.string().email('Invalid email address'),

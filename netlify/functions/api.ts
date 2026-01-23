@@ -3,12 +3,13 @@ import serverless from 'serverless-http';
 import mongoose from 'mongoose';
 import cors from 'cors';
 import helmet from 'helmet';
+import axios from 'axios';
 import { RateLimiterMemory } from 'rate-limiter-flexible';
 import Appointment from '../models/Appointment';
 import BusinessHours from '../models/BusinessHours';
 import EmployeeSchedule from '../models/EmployeeSchedule';
 import { appointmentSchema } from '../../src/schemas/appointment';
-import { SERVICE_IDS, SERVICES } from '../../src/data/services';
+import { SERVICE_IDS, SERVICES, getServiceName } from '../../src/data/services';
 
 const app = express();
 app.use(helmet());
@@ -89,6 +90,62 @@ const memoryBusinessHours: {
   updatedAt: Date;
 }[] = [];
 const memoryEmployeeSchedules: EmployeeScheduleEntry[] = [];
+
+const BREVO_SMS_URL = 'https://api.brevo.com/v3/transactionalSMS/sms';
+const brevoApiKey = process.env.BREVO_API_KEY;
+const brevoSmsSender = process.env.BREVO_SMS_SENDER;
+const isBrevoSmsEnabled = Boolean(brevoApiKey && brevoSmsSender);
+
+const formatAppointmentDate = (value: Date) =>
+  new Intl.DateTimeFormat('pl-PL', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  }).format(value);
+
+const normalizePhoneNumber = (value: string) => {
+  const trimmed = value.trim().replace(/\s+/g, '');
+  if (trimmed.startsWith('00')) {
+    return `+${trimmed.slice(2)}`;
+  }
+  return trimmed;
+};
+
+const sendBookingSms = async (payload: {
+  firstName: string;
+  phoneNumber: string;
+  date: Date;
+  service: ServiceId;
+}) => {
+  if (!isBrevoSmsEnabled) return;
+  const recipient = normalizePhoneNumber(payload.phoneNumber);
+  if (!recipient) return;
+
+  const serviceName = getServiceName(payload.service);
+  const formattedDate = formatAppointmentDate(payload.date);
+  const content = `Cześć ${payload.firstName}, Twoja rezerwacja (${serviceName}) na ${formattedDate} została utworzona. Do zobaczenia!`;
+
+  try {
+    await axios.post(
+      BREVO_SMS_URL,
+      {
+        sender: brevoSmsSender,
+        recipient,
+        content,
+        type: 'transactional',
+      },
+      {
+        headers: {
+          'api-key': brevoApiKey,
+          'content-type': 'application/json',
+          accept: 'application/json',
+        },
+        timeout: 10000,
+      }
+    );
+  } catch (error) {
+    console.error('Failed to send booking SMS via Brevo:', error);
+  }
+};
 
 // MongoDB connection
 const connectDB = async () => {
@@ -1024,6 +1081,12 @@ router.post('/appointments', async (req: Request, res: Response) => {
           updatedAt: now,
         };
         memoryAppointments[index] = updated;
+        await sendBookingSms({
+          firstName,
+          phoneNumber,
+          date,
+          service,
+        });
         return res.status(201).json(updated);
       }
       const created = {
@@ -1042,6 +1105,12 @@ router.post('/appointments', async (req: Request, res: Response) => {
         updatedAt: now,
       };
       memoryAppointments.push(created);
+      await sendBookingSms({
+        firstName,
+        phoneNumber,
+        date,
+        service,
+      });
       return res.status(201).json(created);
     }
 
@@ -1058,6 +1127,12 @@ router.post('/appointments', async (req: Request, res: Response) => {
       appointment.employeeId = resolvedEmployeeId;
 
       await appointment.save();
+      await sendBookingSms({
+        firstName,
+        phoneNumber,
+        date,
+        service,
+      });
       return res.status(201).json(appointment);
     }
 
@@ -1072,6 +1147,12 @@ router.post('/appointments', async (req: Request, res: Response) => {
       status: 'booked',
       date,
       notes: notes || undefined,
+    });
+    await sendBookingSms({
+      firstName,
+      phoneNumber,
+      date,
+      service,
     });
     res.status(201).json(appointment);
   } catch (error) {

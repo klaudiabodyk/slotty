@@ -59,6 +59,8 @@ npm install
 - Połącz repozytorium z Netlify
 - W ustawieniach projektu dodaj zmienną środowiskową:
   - `MONGODB_URI` - connection string do MongoDB Atlas
+  - `BREVO_API_KEY` - klucz API do Brevo (SMS)
+  - `BREVO_SMS_SENDER` - nazwa/numer nadawcy SMS w Brevo
 
 4. **Lokalne uruchomienie:**
 
@@ -159,6 +161,8 @@ Aplikacja jest w pełni responsywna i działa na:
 
 3. **Dodaj zmienne środowiskowe:**
    - `MONGODB_URI` - connection string do MongoDB
+   - `BREVO_API_KEY` - klucz API do Brevo (SMS)
+   - `BREVO_SMS_SENDER` - nazwa/numer nadawcy SMS w Brevo
 
 4. **Deploy!**
 
