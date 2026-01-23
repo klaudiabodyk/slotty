@@ -77,9 +77,12 @@ const memoryAppointments: Array<{
   firstName: string;
   lastName: string;
   date: Date;
-  status: 'available' | 'booked' | 'cancelled' | 'blocked';
+  status: 'available' | 'booked' | 'cancelled' | 'blocked' | 'pending';
   employeeId?: string;
   notes?: string;
+  smsConfirmationCode?: string;
+  smsConfirmationExpiresAt?: Date;
+  smsConfirmedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }> = [];
@@ -95,6 +98,8 @@ const BREVO_SMS_URL = 'https://api.brevo.com/v3/transactionalSMS/sms';
 const brevoApiKey = process.env.BREVO_API_KEY;
 const brevoSmsSender = process.env.BREVO_SMS_SENDER;
 const isBrevoSmsEnabled = Boolean(brevoApiKey && brevoSmsSender);
+const SMS_CONFIRMATION_CODE_LENGTH = 6;
+const SMS_CONFIRMATION_TTL_MINUTES = Number(process.env.SMS_CONFIRMATION_TTL_MINUTES ?? 10);
 
 const formatAppointmentDate = (value: Date) =>
   new Intl.DateTimeFormat('pl-PL', {
@@ -108,6 +113,18 @@ const normalizePhoneNumber = (value: string) => {
     return `+${trimmed.slice(2)}`;
   }
   return trimmed;
+};
+
+const generateSmsConfirmationCode = () =>
+  Array.from({ length: SMS_CONFIRMATION_CODE_LENGTH }, () => Math.floor(Math.random() * 10)).join(
+    ''
+  );
+
+const omitSmsConfirmationCode = <T extends { smsConfirmationCode?: string }>(appointment: T) => {
+  const { smsConfirmationCode: _code, ...rest } = appointment as T & {
+    smsConfirmationCode?: string;
+  };
+  return rest;
 };
 
 const sendBookingSms = async (payload: {
@@ -147,6 +164,46 @@ const sendBookingSms = async (payload: {
   }
 };
 
+const sendBookingConfirmationSms = async (payload: {
+  firstName: string;
+  phoneNumber: string;
+  date: Date;
+  service: ServiceId;
+  code: string;
+  expiresAt: Date;
+}) => {
+  if (!isBrevoSmsEnabled) return;
+  const recipient = normalizePhoneNumber(payload.phoneNumber);
+  if (!recipient) return;
+
+  const serviceName = getServiceName(payload.service);
+  const formattedDate = formatAppointmentDate(payload.date);
+  const expiresAt = formatAppointmentDate(payload.expiresAt);
+  const content = `Cześć ${payload.firstName}, kod potwierdzenia rezerwacji (${serviceName}) na ${formattedDate}: ${payload.code}. Kod ważny do ${expiresAt}.`;
+
+  try {
+    await axios.post(
+      BREVO_SMS_URL,
+      {
+        sender: brevoSmsSender,
+        recipient,
+        content,
+        type: 'transactional',
+      },
+      {
+        headers: {
+          'api-key': brevoApiKey,
+          'content-type': 'application/json',
+          accept: 'application/json',
+        },
+        timeout: 10000,
+      }
+    );
+  } catch (error) {
+    console.error('Failed to send booking confirmation SMS via Brevo:', error);
+  }
+};
+
 // MongoDB connection
 const connectDB = async () => {
   if (useMemoryStore) {
@@ -166,18 +223,57 @@ const connectDB = async () => {
   }
 
   try {
-    await mongoose.connect(mongoUri);
+    await mongoose.connect(mongoUri, {
+      serverSelectionTimeoutMS: 10000,
+    });
     console.log('MongoDB connected');
   } catch (error) {
-    console.error('MongoDB connection error:', error);
+    const err = error as Error & { name?: string; code?: string };
+    console.error('MongoDB connection error:', {
+      name: err?.name,
+      message: err?.message,
+      code: err?.code,
+      uriLength: mongoUri.length,
+    });
     throw error;
   }
+};
+
+const expirePendingAppointments = async () => {
+  const now = new Date();
+  if (useMemoryStore) {
+    memoryAppointments.forEach((appt, index) => {
+      if (
+        appt.status === 'pending' &&
+        appt.smsConfirmationExpiresAt &&
+        appt.smsConfirmationExpiresAt.getTime() <= now.getTime()
+      ) {
+        memoryAppointments[index] = {
+          ...appt,
+          status: 'cancelled',
+          smsConfirmationCode: undefined,
+          smsConfirmationExpiresAt: undefined,
+          smsConfirmedAt: undefined,
+          updatedAt: now,
+        };
+      }
+    });
+    return;
+  }
+  await Appointment.updateMany(
+    { status: 'pending', smsConfirmationExpiresAt: { $lte: now } },
+    {
+      $set: { status: 'cancelled' },
+      $unset: { smsConfirmationCode: '', smsConfirmationExpiresAt: '', smsConfirmedAt: '' },
+    }
+  );
 };
 
 // Middleware to ensure DB connection
 router.use(async (req, res, next) => {
   try {
     await connectDB();
+    await expirePendingAppointments();
     next();
   } catch (error) {
     res.status(500).json({ error: 'Database connection failed' });
@@ -189,7 +285,7 @@ const checkOverlap = async (
   date: Date,
   duration: number,
   excludeId?: string,
-  statuses: Array<'available' | 'booked' | 'cancelled' | 'blocked'> = ['booked'],
+  statuses: Array<'available' | 'booked' | 'cancelled' | 'blocked' | 'pending'> = ['booked'],
   employeeId?: string
 ): Promise<boolean> => {
   const startTime = new Date(date);
@@ -400,7 +496,7 @@ const getAppointmentsInRange = async (
   start: Date,
   end: Date,
   employeeId?: string,
-  statuses: Array<'available' | 'booked' | 'cancelled' | 'blocked'> = ['booked']
+  statuses: Array<'available' | 'booked' | 'cancelled' | 'blocked' | 'pending'> = ['booked']
 ) => {
   if (useMemoryStore) {
     return memoryAppointments.filter((appt) => {
@@ -427,7 +523,7 @@ const getScheduleConflicts = async (
 ) => {
   const dayStart = buildDateTime(dateKey, '00:00');
   const dayEnd = buildDateTime(dateKey, '23:59');
-  const appointments = await getAppointmentsInRange(dayStart, dayEnd, employeeId, ['booked']);
+  const appointments = await getAppointmentsInRange(dayStart, dayEnd, employeeId, ['booked', 'pending']);
   return appointments.filter((appt) => !isWithinSchedule(appt.date, appt.duration, schedule));
 };
 
@@ -469,6 +565,7 @@ const computeAvailabilitySlots = async (
   const appointments = await getAppointmentsInRange(rangeStart, rangeEnd, employeeId, [
     'booked',
     'blocked',
+    'pending',
   ]);
   const slots: Array<{ start: Date; end: Date }> = [];
   for (const dateKey of dateKeys) {
@@ -1023,10 +1120,13 @@ router.get('/appointments', async (req: Request, res: Response) => {
         }
         return true;
       });
-      return res.json(filtered.sort((a, b) => a.date.getTime() - b.date.getTime()));
+      const sorted = filtered.sort((a, b) => a.date.getTime() - b.date.getTime());
+      return res.json(sorted.map((appt) => omitSmsConfirmationCode(appt)));
     }
 
-    const appointments = await Appointment.find(query).sort({ date: 1 }).select('-__v');
+    const appointments = await Appointment.find(query)
+      .sort({ date: 1 })
+      .select('-__v -smsConfirmationCode');
     res.json(appointments);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch appointments' });
@@ -1036,8 +1136,27 @@ router.get('/appointments', async (req: Request, res: Response) => {
 router.post('/appointments', async (req: Request, res: Response) => {
   try {
     const validatedData = appointmentSchema.parse(req.body);
-    const { service, duration, customerEmail, phoneNumber, firstName, lastName, date, employeeId, notes } = validatedData;
+    const {
+      service,
+      duration,
+      customerEmail,
+      phoneNumber,
+      firstName,
+      lastName,
+      date,
+      employeeId,
+      notes,
+      requireSmsConfirmation,
+    } = validatedData;
     const resolvedEmployeeId = employeeId ?? DEFAULT_EMPLOYEE_ID;
+    const shouldRequireSmsConfirmation = Boolean(requireSmsConfirmation && isBrevoSmsEnabled);
+    const confirmationCode = shouldRequireSmsConfirmation ? generateSmsConfirmationCode() : null;
+    const confirmationExpiresAt = shouldRequireSmsConfirmation
+      ? new Date(Date.now() + SMS_CONFIRMATION_TTL_MINUTES * 60000)
+      : null;
+    const appointmentStatus: 'pending' | 'booked' = shouldRequireSmsConfirmation
+      ? 'pending'
+      : 'booked';
     const dateKey = formatDateKey(date);
     const schedule = await resolveScheduleForDate(
       resolvedEmployeeId,
@@ -1053,7 +1172,7 @@ router.post('/appointments', async (req: Request, res: Response) => {
       date,
       duration,
       (availableSlot as any)?._id,
-      ['booked', 'blocked'],
+      ['booked', 'blocked', 'pending'],
       resolvedEmployeeId
     );
     if (hasOverlap) {
@@ -1075,19 +1194,37 @@ router.post('/appointments', async (req: Request, res: Response) => {
           firstName,
           lastName,
           employeeId: resolvedEmployeeId,
-          status: 'booked' as const,
+          status: appointmentStatus,
           date,
           notes: notes || undefined,
+          smsConfirmationCode: confirmationCode || undefined,
+          smsConfirmationExpiresAt: confirmationExpiresAt || undefined,
+          smsConfirmedAt: undefined,
           updatedAt: now,
         };
         memoryAppointments[index] = updated;
+        if (shouldRequireSmsConfirmation && confirmationCode && confirmationExpiresAt) {
+          await sendBookingConfirmationSms({
+            firstName,
+            phoneNumber,
+            date,
+            service,
+            code: confirmationCode,
+            expiresAt: confirmationExpiresAt,
+          });
+          return res.status(201).json({
+            confirmationRequired: true,
+            appointmentId: updated._id,
+            expiresAt: confirmationExpiresAt.toISOString(),
+          });
+        }
         await sendBookingSms({
           firstName,
           phoneNumber,
           date,
           service,
         });
-        return res.status(201).json(updated);
+        return res.status(201).json(omitSmsConfirmationCode(updated));
       }
       const created = {
         _id: new mongoose.Types.ObjectId().toString(),
@@ -1098,20 +1235,38 @@ router.post('/appointments', async (req: Request, res: Response) => {
         firstName,
         lastName,
         employeeId: resolvedEmployeeId,
-        status: 'booked' as const,
+        status: appointmentStatus,
         date,
         notes: notes || undefined,
+        smsConfirmationCode: confirmationCode || undefined,
+        smsConfirmationExpiresAt: confirmationExpiresAt || undefined,
+        smsConfirmedAt: undefined,
         createdAt: now,
         updatedAt: now,
       };
       memoryAppointments.push(created);
+      if (shouldRequireSmsConfirmation && confirmationCode && confirmationExpiresAt) {
+        await sendBookingConfirmationSms({
+          firstName,
+          phoneNumber,
+          date,
+          service,
+          code: confirmationCode,
+          expiresAt: confirmationExpiresAt,
+        });
+        return res.status(201).json({
+          confirmationRequired: true,
+          appointmentId: created._id,
+          expiresAt: confirmationExpiresAt.toISOString(),
+        });
+      }
       await sendBookingSms({
         firstName,
         phoneNumber,
         date,
         service,
       });
-      return res.status(201).json(created);
+      return res.status(201).json(omitSmsConfirmationCode(created));
     }
 
     if (availableSlot) {
@@ -1123,17 +1278,35 @@ router.post('/appointments', async (req: Request, res: Response) => {
       appointment.firstName = firstName;
       appointment.lastName = lastName;
       appointment.date = date;
-      appointment.status = 'booked';
+      appointment.status = appointmentStatus;
       appointment.employeeId = resolvedEmployeeId;
+      appointment.smsConfirmationCode = confirmationCode || undefined;
+      appointment.smsConfirmationExpiresAt = confirmationExpiresAt || undefined;
+      appointment.smsConfirmedAt = undefined;
 
       await appointment.save();
+      if (shouldRequireSmsConfirmation && confirmationCode && confirmationExpiresAt) {
+        await sendBookingConfirmationSms({
+          firstName,
+          phoneNumber,
+          date,
+          service,
+          code: confirmationCode,
+          expiresAt: confirmationExpiresAt,
+        });
+        return res.status(201).json({
+          confirmationRequired: true,
+          appointmentId: appointment._id?.toString(),
+          expiresAt: confirmationExpiresAt.toISOString(),
+        });
+      }
       await sendBookingSms({
         firstName,
         phoneNumber,
         date,
         service,
       });
-      return res.status(201).json(appointment);
+      return res.status(201).json(omitSmsConfirmationCode(appointment.toObject()));
     }
 
     const appointment = await Appointment.create({
@@ -1144,22 +1317,115 @@ router.post('/appointments', async (req: Request, res: Response) => {
       firstName,
       lastName,
       employeeId: resolvedEmployeeId,
-      status: 'booked',
+      status: appointmentStatus,
       date,
       notes: notes || undefined,
+      smsConfirmationCode: confirmationCode || undefined,
+      smsConfirmationExpiresAt: confirmationExpiresAt || undefined,
+      smsConfirmedAt: undefined,
     });
+    if (shouldRequireSmsConfirmation && confirmationCode && confirmationExpiresAt) {
+      await sendBookingConfirmationSms({
+        firstName,
+        phoneNumber,
+        date,
+        service,
+        code: confirmationCode,
+        expiresAt: confirmationExpiresAt,
+      });
+      return res.status(201).json({
+        confirmationRequired: true,
+        appointmentId: appointment._id?.toString(),
+        expiresAt: confirmationExpiresAt.toISOString(),
+      });
+    }
     await sendBookingSms({
       firstName,
       phoneNumber,
       date,
       service,
     });
-    res.status(201).json(appointment);
+    res.status(201).json(omitSmsConfirmationCode(appointment.toObject()));
   } catch (error) {
     if (error instanceof Error && 'name' in error && error.name === 'ZodError') {
       return res.status(400).json({ error: (error as any).errors });
     }
     res.status(500).json({ error: 'Failed to create appointment' });
+  }
+});
+
+router.post('/appointments/:id/confirm-sms', async (req: Request, res: Response) => {
+  try {
+    const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+    if (!code) {
+      return res.status(400).json({ error: 'Confirmation code is required' });
+    }
+
+    if (useMemoryStore) {
+      const index = memoryAppointments.findIndex((appt) => appt._id === req.params.id);
+      if (index === -1) return res.status(404).json({ error: 'Appointment not found' });
+      const appointment = memoryAppointments[index];
+      if (appointment.status !== 'pending') {
+        return res.status(409).json({ error: 'Appointment is not awaiting confirmation' });
+      }
+      if (!appointment.smsConfirmationCode || !appointment.smsConfirmationExpiresAt) {
+        return res.status(409).json({ error: 'Confirmation is not available for this appointment' });
+      }
+      if (appointment.smsConfirmationExpiresAt.getTime() <= Date.now()) {
+        const cancelled = {
+          ...appointment,
+          status: 'cancelled' as const,
+          smsConfirmationCode: undefined,
+          smsConfirmationExpiresAt: undefined,
+          smsConfirmedAt: undefined,
+          updatedAt: new Date(),
+        };
+        memoryAppointments[index] = cancelled;
+        return res.status(410).json({ error: 'Confirmation code expired' });
+      }
+      if (appointment.smsConfirmationCode !== code) {
+        return res.status(400).json({ error: 'Invalid confirmation code' });
+      }
+      const now = new Date();
+      const confirmed = {
+        ...appointment,
+        status: 'booked' as const,
+        smsConfirmationCode: undefined,
+        smsConfirmationExpiresAt: undefined,
+        smsConfirmedAt: now,
+        updatedAt: now,
+      };
+      memoryAppointments[index] = confirmed;
+      return res.json(omitSmsConfirmationCode(confirmed));
+    }
+
+    const appointment = await Appointment.findById(req.params.id).select('+smsConfirmationCode');
+    if (!appointment) return res.status(404).json({ error: 'Appointment not found' });
+    if (appointment.status !== 'pending') {
+      return res.status(409).json({ error: 'Appointment is not awaiting confirmation' });
+    }
+    if (!appointment.smsConfirmationCode || !appointment.smsConfirmationExpiresAt) {
+      return res.status(409).json({ error: 'Confirmation is not available for this appointment' });
+    }
+    if (appointment.smsConfirmationExpiresAt.getTime() <= Date.now()) {
+      appointment.status = 'cancelled';
+      appointment.smsConfirmationCode = undefined;
+      appointment.smsConfirmationExpiresAt = undefined;
+      appointment.smsConfirmedAt = undefined;
+      await appointment.save();
+      return res.status(410).json({ error: 'Confirmation code expired' });
+    }
+    if (appointment.smsConfirmationCode !== code) {
+      return res.status(400).json({ error: 'Invalid confirmation code' });
+    }
+    appointment.status = 'booked';
+    appointment.smsConfirmationCode = undefined;
+    appointment.smsConfirmationExpiresAt = undefined;
+    appointment.smsConfirmedAt = new Date();
+    await appointment.save();
+    return res.json(omitSmsConfirmationCode(appointment.toObject()));
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to confirm appointment' });
   }
 });
 
@@ -1182,7 +1448,7 @@ router.put('/appointments/:id', async (req: Request, res: Response) => {
       date,
       duration,
       req.params.id,
-      ['booked', 'blocked'],
+      ['booked', 'blocked', 'pending'],
       resolvedEmployeeId
     );
     if (hasOverlap) {
@@ -1207,7 +1473,7 @@ router.put('/appointments/:id', async (req: Request, res: Response) => {
         updatedAt: now,
       };
       memoryAppointments[index] = updated;
-      return res.json(updated);
+      return res.json(omitSmsConfirmationCode(updated));
     }
 
     const appointment = await Appointment.findByIdAndUpdate(
