@@ -308,7 +308,7 @@ export default function BookingForm({
       {toast && <Toast message={toast.message} variant={toast.variant} onClose={() => setToast(null)} />}
       <form
         onSubmit={handleSubmit}
-        className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6 space-y-4"
+        className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-4 sm:p-6 space-y-4"
       >
         <FormHeader
           title={appointment ? t('form.editAppointment') : t('form.newAppointment')}
@@ -343,7 +343,7 @@ export default function BookingForm({
                   }
                 }}
                 placeholder={t('form.smsCodePlaceholder')}
-                className="w-full px-3 py-2 border border-amber-200 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500"
+                className="w-full px-3 py-2 border border-amber-200 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500 min-h-[44px] text-base"
               />
             </div>
             {smsError && <p className="mt-2 text-sm text-red-600">{smsError}</p>}
@@ -351,7 +351,7 @@ export default function BookingForm({
               type="button"
               onClick={handleConfirmSms}
               disabled={smsConfirming || !smsCode.trim()}
-              className="mt-3 w-full bg-amber-600 hover:bg-amber-700 text-white font-medium py-2 px-4 rounded-md transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+              className="mt-3 w-full bg-amber-600 hover:bg-amber-700 text-white font-medium py-2 px-4 rounded-md transition-colors disabled:opacity-60 disabled:cursor-not-allowed min-h-[44px] text-base"
             >
               {smsConfirming ? t('form.smsConfirming') : t('form.smsConfirmButton')}
             </button>

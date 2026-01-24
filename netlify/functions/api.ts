@@ -3,11 +3,16 @@ import serverless from 'serverless-http';
 import mongoose from 'mongoose';
 import cors from 'cors';
 import helmet from 'helmet';
+import session from 'express-session';
 import axios from 'axios';
 import { RateLimiterMemory } from 'rate-limiter-flexible';
 import Appointment from '../models/Appointment';
 import BusinessHours from '../models/BusinessHours';
 import EmployeeSchedule from '../models/EmployeeSchedule';
+import User from '../models/User';
+import authRoutes from '../routes/auth';
+import bookingsRoutes from '../routes/bookings';
+import { authenticate, requireAdmin } from '../middleware/auth';
 import { appointmentSchema } from '../../src/schemas/appointment';
 import { SERVICE_IDS, SERVICES, getServiceName } from '../../src/data/services';
 
@@ -15,6 +20,19 @@ const app = express();
 app.use(helmet());
 app.use(express.json());
 app.use(cors());
+
+// Konfiguracja sesji dla AdminJS
+app.use(
+  session({
+    secret: process.env.JWT_SECRET || 'change-me-in-production',
+    resave: false,
+    saveUninitialized: true,
+    cookie: {
+      httpOnly: process.env.NODE_ENV === 'production',
+      secure: process.env.NODE_ENV === 'production',
+    },
+  })
+);
 
 // Rate limiter setup
 const rateLimiter = new RateLimiterMemory({
@@ -42,6 +60,182 @@ const isLocalDev =
   process.env.NODE_ENV === 'test';
 const useMemoryStore = !process.env.MONGODB_URI && isLocalDev;
 let warnedMissingMongoUri = false;
+
+// Warunkowy import AdminJS tylko w trybie lokalnym (aby uniknąć błędów URL w serverless)
+let AdminJS: any;
+let AdminJSExpress: any;
+let AdminJSMongoose: any;
+
+// Funkcja do ładowania AdminJS modułów
+async function loadAdminJSModules() {
+  if (isLocalDev && process.env.MONGODB_URI && !useMemoryStore) {
+    try {
+      const adminjsModule = await import('adminjs');
+      const adminjsExpressModule = await import('@adminjs/express');
+      const adminjsMongooseModule = await import('@adminjs/mongoose');
+      AdminJS = adminjsModule.default;
+      AdminJSExpress = adminjsExpressModule.default;
+      AdminJSMongoose = adminjsMongooseModule;
+      return true;
+    } catch (error) {
+      console.warn('Failed to load AdminJS modules:', error);
+      return false;
+    }
+  }
+  return false;
+}
+
+// Funkcja do inicjalizacji AdminJS
+async function initializeAdminJS() {
+  // adminJsBaseUrl jest już zdefiniowany wyżej przed handleLogout
+  const shouldEnableAdminJS = !useMemoryStore && process.env.MONGODB_URI && adminJsBaseUrl && isLocalDev;
+
+  if (!shouldEnableAdminJS) {
+    return;
+  }
+
+  const modulesLoaded = await loadAdminJSModules();
+  if (!modulesLoaded || !AdminJS || !AdminJSExpress || !AdminJSMongoose) {
+    console.log('AdminJS modules not loaded');
+    return;
+  }
+
+  try {
+    // Rejestrujemy adapter Mongoose dla AdminJS
+    AdminJS.registerAdapter({
+      Resource: AdminJSMongoose.Resource,
+      Database: AdminJSMongoose.Database,
+    });
+    
+    const adminJs = new AdminJS({
+      resources: [
+        {
+          resource: Appointment,
+          options: {
+            listProperties: ['firstName', 'lastName', 'customerEmail', 'phoneNumber', 'date', 'service', 'status', 'employeeId'],
+            showProperties: ['firstName', 'lastName', 'customerEmail', 'phoneNumber', 'date', 'service', 'duration', 'status', 'employeeId', 'notes', 'createdAt', 'updatedAt'],
+            editProperties: ['firstName', 'lastName', 'customerEmail', 'phoneNumber', 'date', 'service', 'duration', 'status', 'employeeId', 'notes'],
+            filterProperties: ['status', 'service', 'employeeId', 'date', 'customerEmail'],
+            properties: {
+              date: { type: 'datetime' },
+              createdAt: { type: 'datetime' },
+              updatedAt: { type: 'datetime' },
+              status: {
+                availableValues: [
+                  { value: 'available', label: 'Available' },
+                  { value: 'booked', label: 'Booked' },
+                  { value: 'cancelled', label: 'Cancelled' },
+                  { value: 'blocked', label: 'Blocked' },
+                  { value: 'pending', label: 'Pending' },
+                ],
+              },
+            },
+          },
+        },
+        {
+          resource: User,
+          options: {
+            listProperties: ['email', 'role', 'isVerified', 'createdAt'],
+            showProperties: ['email', 'role', 'isVerified', 'createdAt', 'updatedAt'],
+            editProperties: ['email', 'isVerified'],
+            filterProperties: ['role', 'isVerified'],
+            properties: {
+              password: { type: 'password', isVisible: false },
+            },
+          },
+        },
+        {
+          resource: BusinessHours,
+          options: {
+            listProperties: ['key', 'updatedAt'],
+          },
+        },
+        {
+          resource: EmployeeSchedule,
+          options: {
+            listProperties: ['employeeId', 'date', 'status', 'startTime', 'endTime'],
+          },
+        },
+      ],
+      rootPath: '/admin',
+      ...(adminJsBaseUrl ? { url: adminJsBaseUrl } : {}),
+      branding: {
+        companyName: 'Salon Booker Pro',
+        logo: false,
+      },
+      locale: {
+        language: 'pl',
+        translations: {
+          labels: {
+            Appointment: 'Rezerwacje',
+            User: 'Użytkownicy',
+            BusinessHours: 'Godziny otwarcia',
+            EmployeeSchedule: 'Harmonogram pracowników',
+          },
+        },
+      },
+    });
+
+    // Konfiguracja routera AdminJS z autentykacją
+    const adminRouter = AdminJSExpress.buildAuthenticatedRouter(
+      adminJs,
+      {
+        authenticate: async (email: string, password: string) => {
+          try {
+            const user = await User.findOne({ email }).select('+password');
+            if (!user || !user.isVerified) {
+              return null;
+            }
+            const isValidPassword = await user.comparePassword(password);
+            if (!isValidPassword) {
+              return null;
+            }
+            return {
+              email: user.email,
+              role: user.role,
+            };
+          } catch (error) {
+            console.error('AdminJS authentication error:', error);
+            return null;
+          }
+        },
+        cookieName: 'adminjs',
+        cookiePassword: process.env.JWT_SECRET || 'change-me-in-production',
+        logoutPath: '/admin/logout', // Explicit logout path
+      },
+      null,
+      {
+        resave: false,
+        saveUninitialized: true,
+        secret: process.env.JWT_SECRET || 'change-me-in-production',
+        cookie: {
+          httpOnly: process.env.NODE_ENV === 'production',
+          secure: process.env.NODE_ENV === 'production',
+        },
+      }
+    );
+
+    // Custom logout handler - przekierowanie na stronę główną po wylogowaniu
+    // Dodajemy również do routera AdminJS jako backup (główny handler jest już w app)
+    adminRouter.all('/logout', (req: Request, res: Response) => {
+      req.session.destroy((err) => {
+        if (err) {
+          console.error('Error destroying session:', err);
+        }
+        res.clearCookie('adminjs');
+        res.clearCookie('connect.sid');
+        res.clearCookie('adminjs.sid');
+        // Przekierowanie na stronę główną zamiast pustej strony
+        res.redirect('/');
+      });
+    });
+
+    app.use(adminJs.options.rootPath, adminRouter);
+    console.log(`AdminJS panel available at ${adminJsBaseUrl}${adminJs.options.rootPath}`);
+  } catch (error) {
+    console.error('Failed to initialize AdminJS:', error);
+  }
+}
 type ServiceId = (typeof SERVICE_IDS)[number];
 type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 type BusinessHour = {
@@ -239,6 +433,22 @@ const connectDB = async () => {
   }
 };
 
+const ensureDatabaseConnection = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    await connectDB();
+    await expirePendingAppointments();
+    next();
+  } catch (error) {
+    const err = error as Error & { name?: string; code?: string };
+    console.error('Database connection failed:', {
+      name: err?.name,
+      message: err?.message,
+      code: err?.code,
+    });
+    res.status(500).json({ error: 'Database connection failed' });
+  }
+};
+
 const expirePendingAppointments = async () => {
   const now = new Date();
   if (useMemoryStore) {
@@ -270,21 +480,7 @@ const expirePendingAppointments = async () => {
 };
 
 // Middleware to ensure DB connection
-router.use(async (req, res, next) => {
-  try {
-    await connectDB();
-    await expirePendingAppointments();
-    next();
-  } catch (error) {
-    const err = error as Error & { name?: string; code?: string };
-    console.error('Database connection failed:', {
-      name: err?.name,
-      message: err?.message,
-      code: err?.code,
-    });
-    res.status(500).json({ error: 'Database connection failed' });
-  }
-});
+router.use(ensureDatabaseConnection);
 
 // Helper function to check for appointment overlaps
 const checkOverlap = async (
@@ -1534,7 +1730,131 @@ router.get('/health', (req: Request, res: Response) => {
   res.json({ status: 'ok' });
 });
 
+// Auth routes (public)
+app.use('/api/auth', ensureDatabaseConnection, authRoutes);
+
+// Booking routes (public)
+app.use('/api/bookings', ensureDatabaseConnection, bookingsRoutes);
+
+// Existing API routes
 app.use('/api', router);
 app.use('/', router);
+
+const isValidUrl = (value: string) => {
+  try {
+    new URL(value);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const resolveAdminJsBaseUrl = () => {
+  const fallbackLocalUrl = 'http://localhost:8888';
+  const candidate =
+    process.env.ADMINJS_URL || (isLocalDev ? fallbackLocalUrl : process.env.URL || undefined);
+
+  if (!candidate) {
+    return undefined;
+  }
+
+  if (isValidUrl(candidate)) {
+    return candidate;
+  }
+
+  return isLocalDev ? fallbackLocalUrl : undefined;
+};
+
+// AdminJS base URL - potrzebny dla logout redirect
+const adminJsBaseUrl = resolveAdminJsBaseUrl();
+
+if (adminJsBaseUrl && (!process.env.URL || !isValidUrl(process.env.URL))) {
+  process.env.URL = adminJsBaseUrl;
+}
+
+// Custom logout handler dla AdminJS - musi być przed routerem AdminJS
+// Przekierowanie na stronę główną po wylogowaniu zamiast pustej strony
+// Obsługujemy wszystkie metody HTTP i wszystkie możliwe ścieżki logout
+const handleLogout = (req: Request, res: Response) => {
+  console.log('Logout handler called:', req.method, req.path, req.url);
+  
+  // Niszczymy sesję
+  if (req.session) {
+    req.session.destroy((err) => {
+      if (err) {
+        console.error('Error destroying session:', err);
+      }
+      
+      // Czyścimy wszystkie ciasteczka związane z sesją
+      const cookieOptions: any = {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        path: '/',
+      };
+      
+      res.clearCookie('adminjs', cookieOptions);
+      res.clearCookie('connect.sid', cookieOptions);
+      res.clearCookie('adminjs.sid', cookieOptions);
+      
+      // Przekierowanie na stronę główną zamiast pustej strony
+      // Używamy pełnego URL jeśli jest dostępny, w przeciwnym razie '/'
+      const redirectUrl = adminJsBaseUrl ? `${adminJsBaseUrl}/` : '/';
+      console.log('Redirecting to:', redirectUrl);
+      
+      // Używamy HTML redirect jako fallback jeśli res.redirect nie działa
+      // Kombinacja HTTP redirect + meta refresh + JavaScript redirect dla maksymalnej kompatybilności
+      res.status(302);
+      res.setHeader('Location', redirectUrl);
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.send(`<!DOCTYPE html>
+<html>
+<head>
+  <meta http-equiv="refresh" content="0;url=${redirectUrl}">
+  <script>window.location.href = '${redirectUrl}';</script>
+</head>
+<body>
+  <p>Wylogowywanie... Przekierowywanie na stronę główną...</p>
+  <p><a href="${redirectUrl}">Kliknij tutaj jeśli przekierowanie nie działa automatycznie</a></p>
+</body>
+</html>`);
+    });
+  } else {
+    // Jeśli nie ma sesji, po prostu przekieruj
+    const redirectUrl = adminJsBaseUrl ? `${adminJsBaseUrl}/` : '/';
+    res.status(302);
+    res.setHeader('Location', redirectUrl);
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(`<!DOCTYPE html>
+<html>
+<head>
+  <meta http-equiv="refresh" content="0;url=${redirectUrl}">
+  <script>window.location.href = '${redirectUrl}';</script>
+</head>
+<body>
+  <p>Wylogowywanie... Przekierowywanie na stronę główną...</p>
+  <p><a href="${redirectUrl}">Kliknij tutaj jeśli przekierowanie nie działa automatycznie</a></p>
+</body>
+</html>`);
+  }
+};
+
+// Obsługujemy wszystkie możliwe ścieżki logout - MUSI być przed routerem AdminJS
+// AdminJS używa zarówno /admin/logout jak i /admin/api/logout
+// Używamy app.all() aby przechwycić wszystkie metody HTTP
+app.all('/admin/logout', handleLogout);
+app.all('/admin/logout/', handleLogout);
+app.all('/admin/logout*', handleLogout); // Catch all variants
+app.all('/admin/api/logout', handleLogout); // AdminJS używa tego endpointu
+app.all('/admin/api/logout/', handleLogout);
+app.all('/admin/api/logout*', handleLogout); // Catch all variants
+
+// AdminJS Configuration
+// AdminJS jest inicjalizowany asynchronicznie przez funkcję initializeAdminJS()
+// która jest wywoływana przed eksportem handlera
+
+// Inicjalizuj AdminJS przed eksportem handlera
+initializeAdminJS().catch((error) => {
+  console.error('Failed to initialize AdminJS:', error);
+});
 
 export const handler = serverless(app);

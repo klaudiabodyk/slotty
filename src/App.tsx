@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import DarkModeToggle from './components/DarkModeToggle/DarkModeToggle';
 import AdminDashboard from './components/AdminDashboard/AdminDashboard';
+import Login from './components/Login/Login';
 import BookingForm from './components/BookingForm/BookingForm';
 import OnboardingCallout from './components/OnboardingCallout/OnboardingCallout';
 import Toast from './components/Toast/Toast';
@@ -26,34 +27,34 @@ function Home() {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-      <div className="container mx-auto px-4 py-8">
-        <div className="flex justify-between items-center mb-6">
+      <div className="container mx-auto px-4 py-4 sm:py-6 md:py-8">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
           <div>
-            <h1 className="text-4xl font-bold text-gray-900 dark:text-white">
+            <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900 dark:text-white">
               Slotty
             </h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400">
+            <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
               powered by FrontRear
             </p>
           </div>
-          <div className="flex gap-4 items-center">
+          <div className="flex gap-2 sm:gap-4 items-center w-full sm:w-auto">
             <DarkModeToggle />
             <button
-              onClick={() => navigate('/admin')}
+              onClick={() => navigate('/admin/login')}
               title={t('onboarding.home.adminTooltip')}
-              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition-colors"
+              className="flex-1 sm:flex-none px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition-colors text-sm sm:text-base min-h-[44px]"
             >
               Admin
             </button>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-8">
-          <div className="text-center mb-8">
-            <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-4 sm:p-6 md:p-8">
+          <div className="text-center mb-6 sm:mb-8">
+            <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white mb-2">
               Slotty
             </h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400">
+            <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
               powered by FrontRear
             </p>
           </div>
@@ -81,7 +82,7 @@ function Home() {
               <button
                 onClick={() => setShowForm(true)}
                 title={t('onboarding.home.newAppointmentTooltip')}
-                className="px-8 py-3 bg-purple-600 hover:bg-purple-700 text-white font-medium rounded-lg transition-colors text-lg"
+                className="w-full sm:w-auto px-6 sm:px-8 py-3 bg-purple-600 hover:bg-purple-700 text-white font-medium rounded-lg transition-colors text-base sm:text-lg min-h-[44px]"
               >
                 {t('home.newAppointment')}
               </button>
@@ -139,16 +140,16 @@ function Bookings() {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-      <div className="container mx-auto px-4 py-8">
-        <div className="flex justify-between items-center mb-6">
-          <h1 className="text-4xl font-bold text-gray-900 dark:text-white">
+      <div className="container mx-auto px-4 py-4 sm:py-6 md:py-8">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+          <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900 dark:text-white">
             {t('bookings.title')}
           </h1>
-          <div className="flex gap-4 items-center">
+          <div className="flex gap-2 sm:gap-4 items-center w-full sm:w-auto">
             <DarkModeToggle />
             <button
               onClick={() => navigate('/')}
-              className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg transition-colors"
+              className="flex-1 sm:flex-none px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg transition-colors text-sm sm:text-base min-h-[44px]"
             >
               {t('home.back')}
             </button>
@@ -156,7 +157,7 @@ function Bookings() {
         </div>
 
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto table-responsive">
             <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
               <thead className="bg-gray-50 dark:bg-gray-700">
                 <tr>
@@ -192,26 +193,26 @@ function Bookings() {
                 ) : (
                   bookedAppointments.map((apt) => (
                     <tr key={apt._id} className="hover:bg-gray-50 dark:hover:bg-gray-700">
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
+                      <td data-label={t('bookings.service')} className="px-4 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
                         {getServiceName(apt.service)}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
+                      <td data-label={t('bookings.duration')} className="px-4 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
                         {apt.duration} {t('form.minutes')}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
+                      <td data-label={t('bookings.date')} className="px-4 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
                         {new Date(apt.date).toLocaleDateString()}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
+                      <td data-label={t('bookings.time')} className="px-4 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
                         {new Date(apt.date).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
+                      <td data-label={t('bookings.email')} className="px-4 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 break-words">
                         {apt.customerEmail}
                       </td>
                       {isAdmin && (
-                        <td className="px-6 py-4 whitespace-nowrap text-sm">
+                        <td data-label={t('common.actions')} className="px-4 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-sm">
                           <button
                             onClick={() => handleDelete(apt._id)}
-                            className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300"
+                            className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300 min-h-[44px] min-w-[44px] px-2"
                           >
                             {t('common.delete')}
                           </button>
@@ -236,6 +237,7 @@ function App() {
         <Route path="/" element={<Home />} />
         <Route path="/bookings" element={<Bookings />} />
         <Route path="/admin" element={<AdminDashboard />} />
+        <Route path="/admin/login" element={<Login />} />
       </Routes>
     </Router>
   );

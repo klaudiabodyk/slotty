@@ -3,6 +3,8 @@ import { SERVICE_IDS } from '../../src/data/services';
 
 type ServiceId = (typeof SERVICE_IDS)[number];
 
+export type AppointmentStatus = 'available' | 'booked' | 'cancelled' | 'blocked' | 'pending';
+
 export interface IAppointment extends Document {
   service: ServiceId;
   duration: number;
@@ -11,7 +13,7 @@ export interface IAppointment extends Document {
   firstName: string;
   lastName: string;
   date: Date;
-  status: 'available' | 'booked' | 'cancelled' | 'blocked' | 'pending';
+  status: AppointmentStatus;
   employeeId?: string;
   notes?: string;
   smsConfirmationCode?: string;
