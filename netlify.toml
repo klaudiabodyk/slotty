@@ -6,9 +6,15 @@
   NODE_VERSION = "18"
 
 [[redirects]]
-  from = "/api/*"
-  to = "/.netlify/functions/api/:splat"
-  status = 200
+from = "/api/*"
+to = "/.netlify/functions/api/:splat"
+status = 200
+
+# SPA fallback - redirect all non-API routes to index.html
+[[redirects]]
+from = "/*"
+to = "/index.html"
+status = 200
 
 [functions]
   node_bundler = "esbuild"

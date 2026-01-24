@@ -50,6 +50,13 @@ const AdminDashboard = () => {
   );
 
   useEffect(() => {
+    const token = localStorage.getItem('adminToken');
+    if (!token) {
+      navigate('/admin/login');
+    }
+  }, [navigate]);
+
+  useEffect(() => {
     fetchBusinessHours();
     fetchAppointments();
   }, []);
@@ -530,8 +537,8 @@ const AdminDashboard = () => {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       {toast && <Toast message={toast.message} variant={toast.variant} onClose={() => setToast(null)} />}
-      <div className="container mx-auto px-4 py-8">
-        <div className="flex justify-between items-start mb-8">
+      <div className="container mx-auto px-4 py-4 sm:py-6 md:py-8">
+        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4 mb-6 sm:mb-8">
           <AdminHeader
             title={t('admin.title')}
             onBack={() => navigate('/')}
@@ -539,16 +546,18 @@ const AdminDashboard = () => {
             backLabel={t('home.back')}
             logoutLabel={t('admin.logout')}
           />
-          <DarkModeToggle />
+          <div className="flex justify-end sm:justify-start">
+            <DarkModeToggle />
+          </div>
         </div>
 
         {/* Sekcja 1: Kalendarz */}
-        <div className="mt-8 bg-white dark:bg-gray-800 rounded-lg shadow-lg overflow-visible">
+        <div className="mt-4 sm:mt-6 md:mt-8 bg-white dark:bg-gray-800 rounded-lg shadow-lg overflow-visible">
           <button
             onClick={() => setIsCalendarExpanded(!isCalendarExpanded)}
-            className="w-full flex items-center justify-between p-6 text-left hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+            className="w-full flex items-center justify-between p-4 sm:p-6 text-left hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors min-h-[44px]"
           >
-            <h2 className="flex items-center gap-2 text-xl font-semibold text-gray-800 dark:text-gray-200">
+            <h2 className="flex items-center gap-2 text-lg sm:text-xl font-semibold text-gray-800 dark:text-gray-200">
               <span>Kalendarz</span>
               <InfoTooltip content={t('onboarding.admin.calendarTooltip')} />
             </h2>
@@ -569,14 +578,14 @@ const AdminDashboard = () => {
             </svg>
           </button>
           {isCalendarExpanded && (
-            <div className="px-6 pb-6 space-y-4">
+            <div className="px-4 sm:px-6 pb-4 sm:pb-6 space-y-4">
               <OnboardingCallout
                 storageKey="onboarding.admin.calendar"
                 title={t('onboarding.admin.calendarTitle')}
                 description={t('onboarding.admin.calendarBody')}
                 ctaLabel={t('onboarding.gotIt')}
               />
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
                 <div className="lg:col-span-2">
                   <Calendar
                     appointments={appointments}
@@ -630,12 +639,12 @@ const AdminDashboard = () => {
         </div>
 
         {/* Sekcja 2: Nowa rezerwacja */}
-        <div className="mt-8 bg-white dark:bg-gray-800 rounded-lg shadow-lg overflow-visible">
+        <div className="mt-4 sm:mt-6 md:mt-8 bg-white dark:bg-gray-800 rounded-lg shadow-lg overflow-visible">
           <button
             onClick={() => setIsNewAppointmentExpanded(!isNewAppointmentExpanded)}
-            className="w-full flex items-center justify-between p-6 text-left hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+            className="w-full flex items-center justify-between p-4 sm:p-6 text-left hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors min-h-[44px]"
           >
-            <h2 className="flex items-center gap-2 text-xl font-semibold text-gray-800 dark:text-gray-200">
+            <h2 className="flex items-center gap-2 text-lg sm:text-xl font-semibold text-gray-800 dark:text-gray-200">
               <span>{t('admin.newAppointment')}</span>
               <InfoTooltip content={t('onboarding.admin.newAppointmentTooltip')} />
             </h2>
@@ -656,7 +665,7 @@ const AdminDashboard = () => {
             </svg>
           </button>
           {isNewAppointmentExpanded && (
-            <div className="px-6 pb-6 space-y-4">
+            <div className="px-4 sm:px-6 pb-4 sm:pb-6 space-y-4">
               <OnboardingCallout
                 storageKey="onboarding.admin.newAppointment"
                 title={t('onboarding.admin.newAppointmentTitle')}
@@ -666,7 +675,7 @@ const AdminDashboard = () => {
               {!showNewAppointmentForm ? (
                 <button
                   onClick={() => setShowNewAppointmentForm(true)}
-                  className="w-full px-4 py-2 bg-purple-600 text-white rounded-md hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  className="w-full px-4 py-2 bg-purple-600 text-white rounded-md hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-purple-500 min-h-[44px] text-base"
                 >
                   {t('home.newAppointment')}
                 </button>
@@ -686,12 +695,12 @@ const AdminDashboard = () => {
         </div>
 
         {/* Sekcja 3: Godziny otwarcia i przerwy */}
-        <div className="mt-8 bg-white dark:bg-gray-800 rounded-lg shadow-lg overflow-visible">
+        <div className="mt-4 sm:mt-6 md:mt-8 bg-white dark:bg-gray-800 rounded-lg shadow-lg overflow-visible">
           <button
             onClick={() => setIsScheduleExpanded(!isScheduleExpanded)}
-            className="w-full flex items-center justify-between p-6 text-left hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+            className="w-full flex items-center justify-between p-4 sm:p-6 text-left hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors min-h-[44px]"
           >
-            <h2 className="flex items-center gap-2 text-xl font-semibold text-gray-800 dark:text-gray-200">
+            <h2 className="flex items-center gap-2 text-lg sm:text-xl font-semibold text-gray-800 dark:text-gray-200">
               <span>Godziny otwarcia i przerwy</span>
               <InfoTooltip content={t('onboarding.admin.scheduleTooltip')} />
             </h2>
@@ -712,7 +721,7 @@ const AdminDashboard = () => {
             </svg>
           </button>
           {isScheduleExpanded && (
-            <div className="px-6 pb-6 space-y-8">
+            <div className="px-4 sm:px-6 pb-4 sm:pb-6 space-y-6 sm:space-y-8">
               <BusinessHoursSection
                 title="Godziny otwarcia biznesu"
                 weekdayOrder={weekdayOrder}
@@ -754,12 +763,12 @@ const AdminDashboard = () => {
         </div>
 
         {/* Sekcja 4: Wszystkie rezerwacje */}
-        <div className="mt-8 bg-white dark:bg-gray-800 rounded-lg shadow-lg overflow-hidden">
+        <div className="mt-4 sm:mt-6 md:mt-8 bg-white dark:bg-gray-800 rounded-lg shadow-lg overflow-hidden">
           <button
             onClick={() => setIsBookingsExpanded(!isBookingsExpanded)}
-            className="w-full flex items-center justify-between p-6 text-left hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+            className="w-full flex items-center justify-between p-4 sm:p-6 text-left hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors min-h-[44px]"
           >
-            <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-200">
+            <h2 className="text-lg sm:text-xl font-semibold text-gray-800 dark:text-gray-200">
               {t('bookings.title')}
             </h2>
             <svg
@@ -779,14 +788,14 @@ const AdminDashboard = () => {
             </svg>
           </button>
           {isBookingsExpanded && (
-            <div className="px-6 pb-6">
-              <div className="mb-4 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <label className="text-sm text-gray-700 dark:text-gray-300">Sortuj według:</label>
+            <div className="px-4 sm:px-6 pb-4 sm:pb-6">
+              <div className="mb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-0">
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <label className="text-sm text-gray-700 dark:text-gray-300 whitespace-nowrap">Sortuj według:</label>
                   <select
                     value={bookingsSortBy}
                     onChange={(e) => setBookingsSortBy(e.target.value as 'day' | 'week')}
-                    className="px-3 py-1 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    className="flex-1 sm:flex-none px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 min-h-[44px]"
                   >
                     <option value="day">Dzień</option>
                     <option value="week">Tydzień</option>
@@ -808,26 +817,26 @@ const AdminDashboard = () => {
                       <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-3 pb-2 border-b border-gray-200 dark:border-gray-700">
                         {group.label}
                       </h3>
-                      <div className="overflow-x-auto">
+                      <div className="overflow-x-auto table-responsive">
                         <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                           <thead className="bg-gray-50 dark:bg-gray-700">
                             <tr>
-                              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                              <th className="px-4 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
                                 {t('bookings.service')}
                               </th>
-                              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                              <th className="px-4 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
                                 {t('bookings.duration')}
                               </th>
-                              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                              <th className="px-4 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
                                 {t('bookings.date')}
                               </th>
-                              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                              <th className="px-4 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
                                 {t('bookings.time')}
                               </th>
-                              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                              <th className="px-4 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
                                 {t('bookings.email')}
                               </th>
-                              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                              <th className="px-4 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
                                 {t('common.actions')}
                               </th>
                             </tr>
@@ -835,29 +844,29 @@ const AdminDashboard = () => {
                           <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
                             {group.appointments.map((apt) => (
                               <tr key={apt._id} className="hover:bg-gray-50 dark:hover:bg-gray-700">
-                                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
+                                <td data-label={t('bookings.service')} className="px-4 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
                                   {getServiceName(apt.service)}
                                   {apt.status === 'pending' ? ` (${t('bookings.pending')})` : ''}
                                 </td>
-                                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
+                                <td data-label={t('bookings.duration')} className="px-4 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
                                   {apt.duration} {t('form.minutes')}
                                 </td>
-                                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
+                                <td data-label={t('bookings.date')} className="px-4 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
                                   {new Date(apt.date).toLocaleDateString()}
                                 </td>
-                                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
+                                <td data-label={t('bookings.time')} className="px-4 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
                                   {new Date(apt.date).toLocaleTimeString('pl-PL', {
                                     hour: '2-digit',
                                     minute: '2-digit',
                                   })}
                                 </td>
-                                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
+                                <td data-label={t('bookings.email')} className="px-4 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 break-words">
                                   {apt.customerEmail}
                                 </td>
-                                <td className="px-6 py-4 whitespace-nowrap text-sm">
+                                <td data-label={t('common.actions')} className="px-4 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-sm">
                                   <button
                                     onClick={() => handleDeleteAppointment(apt._id)}
-                                    className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300"
+                                    className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300 min-h-[44px] min-w-[44px] px-2"
                                   >
                                     {t('common.delete')}
                                   </button>

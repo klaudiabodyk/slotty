@@ -6,6 +6,9 @@ Fullstack aplikacja do zarządzania rezerwacjami w salonie kosmetycznym, zbudowa
 
 - **Kalendarz rezerwacji** - interaktywny kalendarz z możliwością wyboru slotów czasowych
 - **Zarządzanie rezerwacjami** - tworzenie, edycja i usuwanie rezerwacji
+- **Autentykacja JWT dla admina** - bezpieczny system logowania z tokenami JWT
+- **Panel AdminJS** - pełny panel administracyjny z CRUD dla rezerwacji
+- **Email potwierdzenia** - automatyczne wysyłanie emaili potwierdzenia przez Brevo
 - **Dwa typy usług**:
   - Rzęsy sztuczne
   - Zabieg estetyczny
@@ -30,6 +33,10 @@ Fullstack aplikacja do zarządzania rezerwacjami w salonie kosmetycznym, zbudowa
 - **Express.js** - framework HTTP
 - **MongoDB Atlas** - baza danych
 - **Mongoose** - ODM dla MongoDB
+- **JWT (jsonwebtoken)** - autentykacja tokenowa
+- **bcryptjs** - hashowanie haseł
+- **AdminJS** - panel administracyjny
+- **Brevo API** - wysyłka emaili transactional
 
 ## 📋 Wymagania
 
@@ -58,10 +65,13 @@ npm install
 
 - Zaloguj się do [Netlify](https://www.netlify.com/)
 - Połącz repozytorium z Netlify
-- W ustawieniach projektu dodaj zmienną środowiskową:
+- W ustawieniach projektu dodaj zmienne środowiskowe:
   - `MONGODB_URI` - connection string do MongoDB Atlas
-  - `BREVO_API_KEY` - klucz API do Brevo (SMS)
-  - `BREVO_SMS_SENDER` - nazwa/numer nadawcy SMS w Brevo
+  - `JWT_SECRET` - sekretny klucz do JWT (wygeneruj: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`)
+  - `BREVO_API_KEY` - klucz API do Brevo (Email + SMS)
+  - `BREVO_SENDER_EMAIL` - zweryfikowany email nadawcy w Brevo
+  - `BREVO_SENDER_NAME` - nazwa nadawcy (opcjonalne)
+  - `BREVO_SMS_SENDER` - nazwa/numer nadawcy SMS w Brevo (opcjonalne)
   - `SMS_CONFIRMATION_TTL_MINUTES` - ważność kodu potwierdzenia SMS (minuty, domyślnie 10)
 
 4. **Lokalne uruchomienie:**
@@ -83,10 +93,17 @@ Aplikacja będzie dostępna pod adresem `http://localhost:5173` (frontend) i `ht
 salonbooker-pro/
 ├── netlify/
 │   ├── functions/
-│   │   └── api/
-│   │       └── index.ts          # API endpoints (GET/POST/PUT/DELETE)
-│   └── models/
-│       └── Appointment.ts        # Mongoose model
+│   │   └── api.ts                # Główny Express app + AdminJS
+│   ├── models/
+│   │   ├── User.ts               # Model użytkownika (admin)
+│   │   ├── Appointment.ts        # Model rezerwacji
+│   │   ├── BusinessHours.ts      # Model godzin otwarcia
+│   │   └── EmployeeSchedule.ts   # Model harmonogramu
+│   ├── middleware/
+│   │   └── auth.ts               # Middleware JWT + role check
+│   └── routes/
+│       ├── auth.ts               # Routes: register, login, me
+│       └── bookings.ts           # Routes: POST /book, GET /
 ├── src/
 │   ├── components/
 │   │   ├── Calendar.tsx          # Komponent kalendarza
@@ -105,14 +122,26 @@ salonbooker-pro/
 
 ## 🔌 API Endpoints
 
-Wszystkie endpointy są dostępne pod `/api/appointments`:
+### Auth Endpoints (Autentykacja)
+- `POST /api/auth/register` - Rejestracja admina (tylko pierwszy admin)
+- `POST /api/auth/login` - Logowanie admina
+- `GET /api/auth/me` - Pobierz informacje o zalogowanym użytkowniku (wymaga Bearer token)
 
+### Booking Endpoints (Publiczne)
+- `POST /api/bookings/book` - Utworzenie rezerwacji (wysyła email potwierdzenia)
+- `GET /api/bookings` - Lista rezerwacji
+  - Query params: `date`, `startDate`, `endDate`, `status`
+
+### Existing Appointment Endpoints
 - `GET /api/appointments` - Pobierz wszystkie rezerwacje
   - Query params: `date`, `startDate`, `endDate`
 - `GET /api/appointments/:id` - Pobierz pojedynczą rezerwację
 - `POST /api/appointments` - Utwórz nową rezerwację
 - `PUT /api/appointments/:id` - Zaktualizuj rezerwację
 - `DELETE /api/appointments/:id` - Usuń rezerwację
+
+### Admin Panel
+- `GET /admin` - Panel AdminJS (wymaga logowania)
 
 ### Przykład request body:
 
@@ -204,10 +233,45 @@ interface Appointment {
 
 ## 🔒 Bezpieczeństwo
 
-- Walidacja danych po stronie serwera
-- Sprawdzanie konfliktów czasowych
-- Walidacja email
-- CORS skonfigurowany dla Netlify
+- **JWT Autentykacja** - bezpieczne tokeny dla admina
+- **Hashowanie haseł** - bcrypt z salt rounds = 10
+- **Role-based access** - tylko admin może zarządzać rezerwacjami
+- **Walidacja danych** - express-validator + Zod schemas
+- **Sprawdzanie konfliktów czasowych** - zapobieganie podwójnym rezerwacjom
+- **Rate limiting** - 10 requestów na sekundę
+- **CORS** - skonfigurowany dla Netlify
+- **Helmet** - zabezpieczenia HTTP headers
+
+## 📚 Dokumentacja
+
+Szczegółowa instrukcja instalacji i konfiguracji znajduje się w pliku [INSTALLATION.md](./INSTALLATION.md).
+
+### Szybki start:
+
+1. **Zainstaluj zależności:**
+```bash
+npm install
+```
+
+2. **Skonfiguruj `.env`:**
+```env
+MONGODB_URI=mongodb://localhost:27017/salonbooker
+JWT_SECRET=twoj-sekretny-klucz
+BREVO_API_KEY=twoj-brevo-api-key
+BREVO_SENDER_EMAIL=noreply@yourdomain.com
+```
+
+3. **Zarejestruj pierwszego admina:**
+```bash
+curl -X POST http://localhost:8888/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email": "<ADMIN_EMAIL>", "password": "<ADMIN_PASSWORD>"}'
+```
+
+4. **Otwórz panel AdminJS:**
+```
+http://localhost:8888/admin
+```
 
 ## 📄 Licencja
 

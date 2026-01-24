@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import axios from 'axios';
 import DarkModeToggle from '../DarkModeToggle/DarkModeToggle';
 
 const Login = () => {
@@ -8,15 +9,26 @@ const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const navigate = useNavigate();
 
-  const handleLogin = (event: React.FormEvent) => {
+  const handleLogin = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (email === 'admin@salon.pl' && password === 'admin') {
-      localStorage.setItem('adminToken', 'mock-token');
+    setError('');
+    setIsSubmitting(true);
+    try {
+      const response = await axios.post('/api/auth/login', { email, password });
+      const token = response.data?.token;
+      if (!token) {
+        setError(t('login.invalidCredentials') || 'Invalid credentials');
+        return;
+      }
+      localStorage.setItem('adminToken', token);
       navigate('/admin');
-    } else {
+    } catch (err) {
       setError(t('login.invalidCredentials') || 'Invalid credentials');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -68,6 +80,7 @@ const Login = () => {
           <div>
             <button
               type="submit"
+              disabled={isSubmitting}
               className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-purple-600 hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500 transition-colors"
             >
               {t('login.submit') || 'Sign in'}

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import axios from 'axios';
 import Login from '../Login';
 
 const navigateMock = vi.fn();
@@ -17,9 +18,14 @@ vi.mock('../../DarkModeToggle/DarkModeToggle', () => ({
   default: () => <div data-testid="dark-mode-toggle" />,
 }));
 
+vi.mock('axios');
+
+const mockedAxios = vi.mocked(axios);
+
 describe('Login', () => {
   it('shows error on invalid credentials', async () => {
     const user = userEvent.setup();
+    mockedAxios.post.mockRejectedValueOnce(new Error('Unauthorized'));
 
     render(<Login />);
 
@@ -33,13 +39,16 @@ describe('Login', () => {
   it('navigates on valid credentials', async () => {
     const user = userEvent.setup();
     navigateMock.mockClear();
+    localStorage.clear();
+    mockedAxios.post.mockResolvedValueOnce({ data: { token: 'test-token' } });
 
     render(<Login />);
 
-    await user.type(screen.getByPlaceholderText('login.emailPlaceholder'), 'admin@salon.pl');
-    await user.type(screen.getByPlaceholderText('login.passwordPlaceholder'), 'admin');
+    await user.type(screen.getByPlaceholderText('login.emailPlaceholder'), 'user@example.com');
+    await user.type(screen.getByPlaceholderText('login.passwordPlaceholder'), 'password123');
     await user.click(screen.getByRole('button', { name: 'login.submit' }));
 
+    expect(localStorage.getItem('adminToken')).toBe('test-token');
     expect(navigateMock).toHaveBeenCalledWith('/admin');
   });
 });

@@ -1,12 +1,532 @@
 @config "../tailwind.config.ts";
 @import "tailwindcss";
 
+/* ============================================
+   MOBILE-FIRST RESPONSIVE STYLES
+   Zgodne z Material Design / iOS HIG
+   ============================================ */
+
+/* Reset & Base Styles */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 @layer base {
   html {
     @apply transition-colors;
+    /* Smooth scrolling dla lepszego UX na mobile */
+    scroll-behavior: smooth;
+    /* Zapobieganie zoom przy focus na iOS */
+    -webkit-text-size-adjust: 100%;
   }
+  
   body {
     @apply bg-gray-50 dark:bg-dark-bg text-gray-900 dark:text-gray-100 transition-colors;
+    /* Minimalna wielkość czcionki dla czytelności (WCAG) */
+    font-size: 16px;
+    line-height: 1.5;
+    /* Zapobieganie horizontal scroll na mobile */
+    overflow-x: hidden;
+    /* Touch optimization */
+    -webkit-tap-highlight-color: transparent;
+  }
+  
+  /* Typography - Mobile-first (min 16px dla czytelności) */
+  h1 {
+    font-size: 1.75rem; /* 28px */
+    line-height: 1.2;
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+  }
+  
+  h2 {
+    font-size: 1.5rem; /* 24px */
+    line-height: 1.3;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+  }
+  
+  h3 {
+    font-size: 1.25rem; /* 20px */
+    line-height: 1.4;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+  }
+  
+  p {
+    margin-bottom: 1rem;
+    /* Optymalna długość linii dla czytelności (40-60 znaków) */
+    max-width: 65ch;
+  }
+  
+  /* Tablet & Desktop Typography */
+  @media screen and (min-width: 768px) {
+    h1 {
+      font-size: 2.25rem; /* 36px */
+    }
+    
+    h2 {
+      font-size: 1.875rem; /* 30px */
+    }
+    
+    h3 {
+      font-size: 1.5rem; /* 24px */
+    }
+  }
+}
+
+/* ============================================
+   RESPONSIVE CONTAINER & LAYOUT
+   ============================================ */
+
+@layer components {
+  /* Container - Mobile-first z padding */
+  .container {
+    width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 1rem; /* 16px */
+    padding-right: 1rem; /* 16px */
+  }
+  
+  /* Tablet */
+  @media screen and (min-width: 768px) {
+    .container {
+      padding-left: 1.5rem; /* 24px */
+      padding-right: 1.5rem; /* 24px */
+      max-width: 768px;
+    }
+  }
+  
+  /* Desktop */
+  @media screen and (min-width: 1024px) {
+    .container {
+      max-width: 1024px;
+    }
+  }
+  
+  @media screen and (min-width: 1280px) {
+    .container {
+      max-width: 1280px;
+    }
+  }
+  
+  /* ============================================
+     RESPONSIVE BUTTONS
+     Touch targets min 44x44px (iOS/Android)
+     ============================================ */
+  
+  /* Base button styles - Mobile optimized */
+  button,
+  .btn {
+    min-height: 44px; /* Minimum touch target */
+    min-width: 44px;
+    padding: 0.75rem 1rem; /* 12px 16px */
+    font-size: 1rem; /* 16px - zapobiega zoom na iOS */
+    font-weight: 500;
+    border-radius: 0.5rem; /* 8px */
+    transition: all 0.2s ease;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    /* Focus states dla dostępności */
+    outline: none;
+  }
+  
+  button:focus-visible,
+  .btn:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+  
+  button:active,
+  .btn:active {
+    transform: scale(0.98);
+  }
+  
+  /* Tablet & Desktop - większe padding */
+  @media screen and (min-width: 768px) {
+    button,
+    .btn {
+      padding: 0.875rem 1.5rem; /* 14px 24px */
+    }
+  }
+  
+  /* ============================================
+     RESPONSIVE CARDS
+     ============================================ */
+  
+  .card {
+    background: white;
+    border-radius: 0.75rem; /* 12px */
+    padding: 1rem; /* 16px */
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+    transition: box-shadow 0.2s ease;
+  }
+  
+  .dark .card {
+    background: rgb(31 41 55);
+  }
+  
+  @media screen and (min-width: 768px) {
+    .card {
+      padding: 1.5rem; /* 24px */
+      border-radius: 1rem; /* 16px */
+    }
+  }
+  
+  /* ============================================
+     RESPONSIVE FORMS
+     ============================================ */
+  
+  input,
+  textarea,
+  select {
+    width: 100%;
+    min-height: 44px; /* Touch target */
+    padding: 0.75rem 1rem; /* 12px 16px */
+    font-size: 1rem; /* 16px - zapobiega zoom na iOS */
+    border: 1px solid rgb(209 213 219);
+    border-radius: 0.5rem; /* 8px */
+    transition: all 0.2s ease;
+    background: white;
+    color: rgb(17 24 39);
+  }
+  
+  .dark input,
+  .dark textarea,
+  .dark select {
+    background: rgb(31 41 55);
+    border-color: rgb(75 85 99);
+    color: rgb(243 244 246);
+  }
+  
+  input:focus,
+  textarea:focus,
+  select:focus {
+    outline: none;
+    border-color: rgb(139 92 246);
+    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.1);
+  }
+  
+  textarea {
+    min-height: 100px;
+    resize: vertical;
+  }
+  
+  label {
+    display: block;
+    font-size: 0.875rem; /* 14px */
+    font-weight: 500;
+    margin-bottom: 0.5rem;
+    color: rgb(55 65 81);
+  }
+  
+  .dark label {
+    color: rgb(209 213 219);
+  }
+  
+  /* ============================================
+     RESPONSIVE TABLES
+     Przekształcenie w cards na mobile
+     ============================================ */
+  
+  .table-responsive {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch; /* Smooth scroll na iOS */
+  }
+  
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem; /* 14px */
+  }
+  
+  /* Mobile: Ukryj nagłówki tabeli, pokaż jako cards */
+  @media screen and (max-width: 767px) {
+    thead {
+      display: none;
+    }
+    
+    tbody tr {
+      display: block;
+      margin-bottom: 1rem;
+      background: white;
+      border-radius: 0.5rem;
+      padding: 1rem;
+      box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+    }
+    
+    .dark tbody tr {
+      background: rgb(31 41 55);
+    }
+    
+    tbody td {
+      display: flex;
+      justify-content: space-between;
+      padding: 0.5rem 0;
+      border: none;
+      text-align: left;
+    }
+    
+    tbody td::before {
+      content: attr(data-label);
+      font-weight: 600;
+      margin-right: 1rem;
+      color: rgb(107 114 128);
+    }
+    
+    .dark tbody td::before {
+      color: rgb(156 163 175);
+    }
+  }
+  
+  /* Tablet & Desktop: Normalna tabela */
+  @media screen and (min-width: 768px) {
+    thead {
+      display: table-header-group;
+    }
+    
+    tbody tr {
+      display: table-row;
+      margin-bottom: 0;
+      background: transparent;
+      border-radius: 0;
+      padding: 0;
+      box-shadow: none;
+    }
+    
+    tbody td {
+      display: table-cell;
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid rgb(229 231 235);
+      text-align: left;
+    }
+    
+    tbody td::before {
+      display: none;
+    }
+  }
+  
+  /* ============================================
+     RESPONSIVE NAVIGATION & HEADER
+     ============================================ */
+  
+  header,
+  .header {
+    padding: 1rem; /* 16px */
+  }
+  
+  @media screen and (min-width: 768px) {
+    header,
+    .header {
+      padding: 1.5rem 2rem; /* 24px 32px */
+    }
+  }
+  
+  /* Flexbox utilities dla mobile */
+  .flex-mobile-col {
+    flex-direction: column;
+  }
+  
+  @media screen and (min-width: 768px) {
+    .flex-mobile-col {
+      flex-direction: row;
+    }
+  }
+  
+  /* ============================================
+     RESPONSIVE GRID
+     ============================================ */
+  
+  .grid-mobile-1 {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+  
+  @media screen and (min-width: 768px) {
+    .grid-mobile-1 {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1.5rem;
+    }
+  }
+  
+  @media screen and (min-width: 1024px) {
+    .grid-mobile-1 {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+  
+  /* ============================================
+     RESPONSIVE SPACING
+     Mniejsze padding/margin na mobile
+     ============================================ */
+  
+  .section {
+    padding: 1.5rem 1rem; /* 24px 16px */
+  }
+  
+  @media screen and (min-width: 768px) {
+    .section {
+      padding: 2rem 1.5rem; /* 32px 24px */
+    }
+  }
+  
+  /* ============================================
+     RESPONSIVE CALENDAR
+     ============================================ */
+  
+  .rbc-calendar {
+    font-size: 0.875rem; /* 14px */
+  }
+  
+  @media screen and (min-width: 768px) {
+    .rbc-calendar {
+      font-size: 1rem;
+    }
+  }
+  
+  /* Mobile: Stack calendar controls */
+  @media screen and (max-width: 767px) {
+    .rbc-toolbar {
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    
+    .rbc-toolbar button {
+      min-height: 44px;
+      font-size: 0.875rem;
+    }
+  }
+  
+  /* ============================================
+     RESPONSIVE MODAL/DRAWER
+     ============================================ */
+  
+  .modal,
+  .drawer {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    align-items: flex-end; /* Mobile: od dołu */
+    justify-content: center;
+    padding: 1rem;
+  }
+  
+  @media screen and (min-width: 768px) {
+    .modal,
+    .drawer {
+      align-items: center; /* Tablet+: wyśrodkowane */
+    }
+  }
+  
+  /* ============================================
+     UTILITY CLASSES
+     ============================================ */
+  
+  /* Hide on mobile, show on tablet+ */
+  .hide-mobile {
+    display: none;
+  }
+  
+  @media screen and (min-width: 768px) {
+    .hide-mobile {
+      display: block;
+    }
+  }
+  
+  /* Show on mobile, hide on tablet+ */
+  .show-mobile {
+    display: block;
+  }
+  
+  @media screen and (min-width: 768px) {
+    .show-mobile {
+      display: none;
+    }
+  }
+  
+  /* Text truncation */
+  .truncate-mobile {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  
+  @media screen and (min-width: 768px) {
+    .truncate-mobile {
+      white-space: normal;
+    }
+  }
+  
+  /* ============================================
+     ANIMATIONS & TRANSITIONS
+     Optymalizowane dla 60fps (transform, opacity)
+     ============================================ */
+  
+  .transition-smooth {
+    transition: transform 0.2s ease, opacity 0.2s ease;
+    will-change: transform, opacity;
+  }
+  
+  /* ============================================
+     ACCESSIBILITY
+     ============================================ */
+  
+  /* Focus visible dla keyboard navigation */
+  *:focus-visible {
+    outline: 2px solid rgb(139 92 246);
+    outline-offset: 2px;
+  }
+  
+  /* Skip to content link */
+  .skip-link {
+    position: absolute;
+    top: -40px;
+    left: 0;
+    background: rgb(139 92 246);
+    color: white;
+    padding: 0.5rem 1rem;
+    z-index: 100;
+  }
+  
+  .skip-link:focus {
+    top: 0;
+  }
+  
+  /* ============================================
+     TOAST ANIMATIONS
+     ============================================ */
+  
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+      transform: scale(0.9) translateY(-10px);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
+  }
+  
+  .animate-fade-in {
+    animation: fade-in 0.3s ease-out;
+  }
+  
+  /* ============================================
+     PRINT STYLES
+     ============================================ */
+  
+  @media print {
+    .no-print {
+      display: none !important;
+    }
   }
 }
 
