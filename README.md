@@ -59,7 +59,8 @@ npm install
 - Utwórz nowy cluster (darmowy tier)
 - Pobierz connection string
 - Dodaj zmienną środowiskową `MONGODB_URI` w Netlify lub lokalnie w pliku `.env` (nie commituj)
-  - Przykład: `mongodb+srv://Cluster46055:<db_password>@cluster46055.hihlimr.mongodb.net/salonbooker?retryWrites=true&w=majority&appName=Cluster46055`
+  - Przykład: `mongodb+srv://username:password@cluster.mongodb.net/database?retryWrites=true&w=majority`
+  - **UWAGA:** Zastąp `username`, `password`, `cluster` i `database` własnymi wartościami
 
 3. **Konfiguracja Netlify:**
 
