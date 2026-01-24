@@ -20,7 +20,7 @@ vi.mock('../../DarkModeToggle/DarkModeToggle', () => ({
 
 vi.mock('axios');
 
-const mockedAxios = vi.mocked(axios);
+const mockedAxios = vi.mocked(axios, true);
 
 describe('Login', () => {
   it('shows error on invalid credentials', async () => {
