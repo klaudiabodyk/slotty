@@ -1,287 +1,113 @@
-# SalonBooker Pro
+# SalonBooker Pro (Slotty)
 
-Fullstack aplikacja do zarządzania rezerwacjami w salonie kosmetycznym, zbudowana z Vite + React 18 + TypeScript + Tailwind CSS + Netlify Functions.
+Appointment booking system for beauty salons. Fullstack application built with **React 18 + TypeScript + Tailwind CSS + Netlify Functions + MongoDB**.
 
-## 🚀 Funkcjonalności
+## 🚀 Quick Start
 
-- **Kalendarz rezerwacji** - interaktywny kalendarz z możliwością wyboru slotów czasowych
-- **Zarządzanie rezerwacjami** - tworzenie, edycja i usuwanie rezerwacji
-- **Autentykacja JWT dla admina** - bezpieczny system logowania z tokenami JWT
-- **Panel AdminJS** - pełny panel administracyjny z CRUD dla rezerwacji
-- **Email potwierdzenia** - automatyczne wysyłanie emaili potwierdzenia przez Brevo
-- **Dwa typy usług**:
-  - Rzęsy sztuczne
-  - Zabieg estetyczny
-- **Cztery warianty czasowe**: 60, 90, 120, 150 minut
-- **Tryb ciemny** - przełącznik dark mode
-- **Responsywny design** - działa na wszystkich urządzeniach
-- **Lista wszystkich rezerwacji** - widok tabeli ze wszystkimi rezerwacjami
+### Requirements
 
-## 🛠️ Technologie
+- Node.js 18+
+- npm
+- MongoDB (local or MongoDB Atlas)
+- Netlify CLI
 
-### Frontend
-- **Vite** - build tool
-- **React 18** - framework UI
-- **TypeScript** - typowanie
-- **Tailwind CSS** - styling
-- **React Router** - routing
-- **React Big Calendar** - komponent kalendarza
-- **Axios** - HTTP client
-
-### Backend
-- **Netlify Functions** - serverless functions
-- **Express.js** - framework HTTP
-- **MongoDB Atlas** - baza danych
-- **Mongoose** - ODM dla MongoDB
-- **JWT (jsonwebtoken)** - autentykacja tokenowa
-- **bcryptjs** - hashowanie haseł
-- **AdminJS** - panel administracyjny
-- **Brevo API** - wysyłka emaili transactional
-
-## 📋 Wymagania
-
-- Node.js 18+ 
-- npm lub yarn
-- Konto MongoDB Atlas (darmowe)
-- Konto Netlify (darmowe)
-
-## 🔧 Instalacja
-
-1. **Sklonuj repozytorium i zainstaluj zależności:**
+### Installation
 
 ```bash
+# Clone the repository
+git clone <repo-url>
+cd salonbooker-pro
+
+# Install dependencies
 npm install
-```
 
-2. **Skonfiguruj MongoDB Atlas:**
-
-- Utwórz konto na [MongoDB Atlas](https://www.mongodb.com/cloud/atlas)
-- Utwórz nowy cluster (darmowy tier)
-- Pobierz connection string
-- Dodaj zmienną środowiskową `MONGODB_URI` w Netlify lub lokalnie w pliku `.env` (nie commituj)
-  - Przykład: `mongodb+srv://username:password@cluster.mongodb.net/database?retryWrites=true&w=majority`
-  - **UWAGA:** Zastąp `username`, `password`, `cluster` i `database` własnymi wartościami
-
-3. **Konfiguracja Netlify:**
-
-- Zaloguj się do [Netlify](https://www.netlify.com/)
-- Połącz repozytorium z Netlify
-- W ustawieniach projektu dodaj zmienne środowiskowe:
-  - `MONGODB_URI` - connection string do MongoDB Atlas
-  - `JWT_SECRET` - sekretny klucz do JWT (wygeneruj: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`)
-  - `BREVO_API_KEY` - klucz API do Brevo (Email + SMS)
-  - `BREVO_SENDER_EMAIL` - zweryfikowany email nadawcy w Brevo
-  - `BREVO_SENDER_NAME` - nazwa nadawcy (opcjonalne)
-  - `BREVO_SMS_SENDER` - nazwa/numer nadawcy SMS w Brevo (opcjonalne)
-  - `SMS_CONFIRMATION_TTL_MINUTES` - ważność kodu potwierdzenia SMS (minuty, domyślnie 10)
-
-4. **Lokalne uruchomienie:**
-
-```bash
-# Frontend
-npm run dev
-
-# Backend (wymaga Netlify CLI)
+# Install Netlify CLI globally (if not installed)
 npm install -g netlify-cli
-netlify dev
 ```
 
-Aplikacja będzie dostępna pod adresem `http://localhost:5173` (frontend) i `http://localhost:8888` (backend proxy).
+### Environment Configuration
 
-## 📁 Struktura projektu
-
-```
-salonbooker-pro/
-├── netlify/
-│   ├── functions/
-│   │   └── api.ts                # Główny Express app + AdminJS
-│   ├── models/
-│   │   ├── User.ts               # Model użytkownika (admin)
-│   │   ├── Appointment.ts        # Model rezerwacji
-│   │   ├── BusinessHours.ts      # Model godzin otwarcia
-│   │   └── EmployeeSchedule.ts   # Model harmonogramu
-│   ├── middleware/
-│   │   └── auth.ts               # Middleware JWT + role check
-│   └── routes/
-│       ├── auth.ts               # Routes: register, login, me
-│       └── bookings.ts           # Routes: POST /book, GET /
-├── src/
-│   ├── components/
-│   │   ├── Calendar.tsx          # Komponent kalendarza
-│   │   ├── BookingForm.tsx       # Formularz rezerwacji
-│   │   └── DarkModeToggle.tsx    # Przełącznik dark mode
-│   ├── types/
-│   │   └── index.ts              # TypeScript types
-│   ├── App.tsx                   # Główny komponent z routingiem
-│   ├── main.tsx                  # Entry point
-│   └── index.css                 # Globalne style (Tailwind)
-├── netlify.toml                  # Konfiguracja Netlify
-├── vite.config.ts                # Konfiguracja Vite
-├── tailwind.config.js            # Konfiguracja Tailwind
-└── package.json                  # Zależności
-```
-
-## 🔌 API Endpoints
-
-### Auth Endpoints (Autentykacja)
-- `POST /api/auth/register` - Rejestracja admina (tylko pierwszy admin)
-- `POST /api/auth/login` - Logowanie admina
-- `GET /api/auth/me` - Pobierz informacje o zalogowanym użytkowniku (wymaga Bearer token)
-
-### Booking Endpoints (Publiczne)
-- `POST /api/bookings/book` - Utworzenie rezerwacji (wysyła email potwierdzenia)
-- `GET /api/bookings` - Lista rezerwacji
-  - Query params: `date`, `startDate`, `endDate`, `status`
-
-### Existing Appointment Endpoints
-- `GET /api/appointments` - Pobierz wszystkie rezerwacje
-  - Query params: `date`, `startDate`, `endDate`
-- `GET /api/appointments/:id` - Pobierz pojedynczą rezerwację
-- `POST /api/appointments` - Utwórz nową rezerwację
-- `PUT /api/appointments/:id` - Zaktualizuj rezerwację
-- `DELETE /api/appointments/:id` - Usuń rezerwację
-
-### Admin Panel
-- `GET /admin` - Panel AdminJS (wymaga logowania)
-
-### Przykład request body:
-
-```json
-{
-  "service": "Rzęsy sztuczne",
-  "variant": 90,
-  "time": "14:30",
-  "customerEmail": "klient@example.com",
-  "date": "2024-01-15T00:00:00.000Z"
-}
-```
-
-## 🎨 Usługi i warianty
-
-### Usługi:
-- **Rzęsy sztuczne**
-- **Zabieg estetyczny**
-
-### Warianty czasowe (minuty):
-- 60
-- 90
-- 120
-- 150
-
-## 🌙 Dark Mode
-
-Aplikacja obsługuje tryb ciemny z automatycznym wykrywaniem preferencji systemowych. Przełącznik znajduje się w prawym górnym rogu.
-
-## 📱 Responsywny Design
-
-Aplikacja jest w pełni responsywna i działa na:
-- Desktop
-- Tablet
-- Mobile
-
-## 🚀 Deployment
-
-1. **Push do repozytorium Git** (GitHub, GitLab, Bitbucket)
-
-2. **Połącz z Netlify:**
-   - Zaloguj się do Netlify
-   - Kliknij "New site from Git"
-   - Wybierz repozytorium
-   - Ustaw build settings:
-     - Build command: `npm run build`
-     - Publish directory: `dist`
-
-3. **Dodaj zmienne środowiskowe:**
-   - `MONGODB_URI` - connection string do MongoDB
-   - `BREVO_API_KEY` - klucz API do Brevo (SMS)
-   - `BREVO_SMS_SENDER` - nazwa/numer nadawcy SMS w Brevo
-   - `SMS_CONFIRMATION_TTL_MINUTES` - ważność kodu potwierdzenia SMS (minuty, domyślnie 10)
-
-4. **Deploy!**
-
-Netlify automatycznie zbuduje i wdroży aplikację.
-
-## 🧪 Development
+Copy `env.template` to `.env` and fill in the values:
 
 ```bash
-# Uruchom w trybie development
-npm run dev
-
-# Build dla produkcji
-npm run build
-
-# Preview build
-npm run preview
-
-# Linting
-npm run lint
+cp env.template .env
 ```
 
-## 📝 Model danych
+Minimal configuration:
 
-```typescript
-interface Appointment {
-  _id: string;
-  service: 'Rzęsy sztuczne' | 'Zabieg estetyczny';
-  variant: 60 | 90 | 120 | 150;
-  time: string; // Format: "HH:mm"
-  customerEmail: string;
-  date: Date;
-  createdAt?: Date;
-  updatedAt?: Date;
-}
-```
-
-## 🔒 Bezpieczeństwo
-
-- **JWT Autentykacja** - bezpieczne tokeny dla admina
-- **Hashowanie haseł** - bcrypt z salt rounds = 10
-- **Role-based access** - tylko admin może zarządzać rezerwacjami
-- **Walidacja danych** - express-validator + Zod schemas
-- **Sprawdzanie konfliktów czasowych** - zapobieganie podwójnym rezerwacjom
-- **Rate limiting** - 10 requestów na sekundę
-- **CORS** - skonfigurowany dla Netlify
-- **Helmet** - zabezpieczenia HTTP headers
-
-## 📚 Dokumentacja
-
-Szczegółowa instrukcja instalacji i konfiguracji znajduje się w pliku [INSTALLATION.md](./INSTALLATION.md).
-
-### Szybki start:
-
-1. **Zainstaluj zależności:**
-```bash
-npm install
-```
-
-2. **Skonfiguruj `.env`:**
 ```env
 MONGODB_URI=mongodb://localhost:27017/salonbooker
-JWT_SECRET=twoj-sekretny-klucz
-BREVO_API_KEY=twoj-brevo-api-key
+JWT_SECRET=generate-strong-secret-key
+```
+
+Optional (for email/SMS notifications):
+
+```env
+BREVO_API_KEY=your-api-key
 BREVO_SENDER_EMAIL=noreply@yourdomain.com
 ```
 
-3. **Zarejestruj pierwszego admina:**
+### Running Locally
+
+```bash
+# Run the application (frontend + backend)
+npm run dev
+
+# Or separately:
+npm run dev:vite    # frontend only (port 5173)
+netlify dev         # frontend + backend (port 8888)
+```
+
+The application will be available at: `http://localhost:8888`
+
+### First Admin
+
+After starting, register the first admin:
+
 ```bash
 curl -X POST http://localhost:8888/api/auth/register \
   -H "Content-Type: application/json" \
-  -d '{"email": "<ADMIN_EMAIL>", "password": "<ADMIN_PASSWORD>"}'
+  -d '{"email": "admin@example.com", "password": "strong-password-123"}'
 ```
 
-4. **Otwórz panel AdminJS:**
-```
-http://localhost:8888/admin
-```
+## 📋 Available Commands
 
-## 📄 Licencja
+| Command            | Description                         |
+| ------------------ | ----------------------------------- |
+| `npm run dev`      | Run application in development mode |
+| `npm run build`    | Build application for production    |
+| `npm run test`     | Run tests (Vitest)                  |
+| `npm run lint`     | Check code with linter              |
+| `npm run lint:fix` | Auto-fix linter errors              |
+| `npm run format`   | Format code (Prettier)              |
+
+## 🛠️ Tech Stack
+
+| Layer             | Technologies                                                         |
+| ----------------- | -------------------------------------------------------------------- |
+| **Frontend**      | React 18, TypeScript, Tailwind CSS, React Router, React Big Calendar |
+| **Backend**       | Netlify Functions, Express.js, MongoDB + Mongoose                    |
+| **Auth**          | JWT, bcryptjs                                                        |
+| **Notifications** | Brevo API (email + SMS)                                              |
+| **Testing**       | Vitest, Testing Library                                              |
+
+## 📚 Documentation
+
+- **[ARCHITECTURE.md](./ARCHITECTURE.md)** - Technical documentation, architecture, best practices
+- **[USER_GUIDE.md](./USER_GUIDE.md)** - User manual for administrators and clients (Polish)
+
+## 🔒 Security
+
+- JWT authentication with Bearer tokens
+- Password hashing (bcrypt)
+- Rate limiting (10 req/s)
+- Helmet (HTTP security headers)
+- Data validation (Zod + express-validator)
+
+## 📄 License
 
 MIT
 
-## 👨‍💻 Autor
-
-SalonBooker Pro - System rezerwacji dla salonów kosmetycznych
-
 ---
 
-**Uwaga:** Pamiętaj o ustawieniu zmiennej środowiskowej `MONGODB_URI` w Netlify przed pierwszym deploymentem!
+**Slotty** - powered by FrontRear

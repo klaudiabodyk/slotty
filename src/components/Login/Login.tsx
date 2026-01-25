@@ -24,7 +24,8 @@ const Login = () => {
         return
       }
       localStorage.setItem('adminToken', token)
-      navigate('/admin')
+      axios.defaults.headers.common.Authorization = `Bearer ${token}`
+      navigate('/admin', { replace: true })
     } catch (err) {
       setError(t('login.invalidCredentials') || 'Invalid credentials')
     } finally {

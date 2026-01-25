@@ -119,7 +119,7 @@ export default function AdminDashboard() {
   useEffect(() => {
     const token = localStorage.getItem('adminToken')
     if (!token) {
-      navigate('/admin/login')
+      navigate('/admin/login', { replace: true })
       return undefined
     }
     setAuthToken(token)
