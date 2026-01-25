@@ -3,7 +3,7 @@
  * Handles schedule fetching, break management, and saving
  */
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { employeeScheduleApi } from '../services/api'
 import type { BreakTime, BusinessHour } from '../components/AdminDashboard/types'
 import { toMinutes, isRangeValid, getDefaultBreakStart, toTimeString } from '../utils/date'
@@ -55,8 +55,19 @@ export function useSchedule(options: UseScheduleOptions): UseScheduleReturn {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const onErrorRef = useRef(onError)
+  const getBusinessHoursForDateRef = useRef(getBusinessHoursForDate)
+
+  useEffect(() => {
+    onErrorRef.current = onError
+  }, [onError])
+
+  useEffect(() => {
+    getBusinessHoursForDateRef.current = getBusinessHoursForDate
+  }, [getBusinessHoursForDate])
+
   // Get business hours for the selected date
-  const businessHours = getBusinessHoursForDate(scheduleDate)
+  const businessHours = getBusinessHoursForDateRef.current(scheduleDate)
   const isBusinessClosed = businessHours?.isClosed ?? false
 
   // Calculate warnings
@@ -91,7 +102,7 @@ export function useSchedule(options: UseScheduleOptions): UseScheduleReturn {
       const entry = data?.[0]
       if (!entry) {
         // Use business hours defaults
-        const business = getBusinessHoursForDate(scheduleDate)
+        const business = getBusinessHoursForDateRef.current(scheduleDate)
         if (business && !business.isClosed) {
           setScheduleStart(business.startTime)
           setScheduleEnd(business.endTime)
@@ -106,11 +117,11 @@ export function useSchedule(options: UseScheduleOptions): UseScheduleReturn {
     } catch (err) {
       console.error('Error fetching employee schedule:', err)
       setError('Nie udało się pobrać grafiku pracownika.')
-      onError?.('Nie udało się pobrać grafiku pracownika.')
+      onErrorRef.current?.('Nie udało się pobrać grafiku pracownika.')
     } finally {
       setLoading(false)
     }
-  }, [employeeId, scheduleDate, getBusinessHoursForDate, onError])
+  }, [employeeId, scheduleDate])
 
   useEffect(() => {
     fetchSchedule()

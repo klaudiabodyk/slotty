@@ -4,7 +4,7 @@
  * Refactored to use custom hooks for better separation of concerns
  */
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { setAuthToken } from '../../services/api'
@@ -60,6 +60,16 @@ export default function AdminDashboard() {
   const { toast, showToast, hideToast } = useToast()
 
   // Business hours hook
+  const handleBusinessHoursSuccess = useCallback(
+    () => showToast(t('toast.businessHoursSaved'), 'success'),
+    [showToast, t],
+  )
+
+  const handleBusinessHoursError = useCallback(
+    () => showToast(t('toast.businessHoursSaveFailed'), 'error'),
+    [showToast, t],
+  )
+
   const {
     businessHours,
     loading: businessHoursLoading,
@@ -70,11 +80,27 @@ export default function AdminDashboard() {
     getBusinessHoursForDate,
   } = useBusinessHours({
     selectedWeekOfMonth,
-    onSuccess: () => showToast(t('toast.businessHoursSaved'), 'success'),
-    onError: () => showToast(t('toast.businessHoursSaveFailed'), 'error'),
+    onSuccess: handleBusinessHoursSuccess,
+    onError: handleBusinessHoursError,
   })
 
   // Schedule hook
+  const handleScheduleSuccess = useCallback(
+    () => showToast(t('toast.scheduleSaved'), 'success'),
+    [showToast, t],
+  )
+
+  const handleScheduleError = useCallback(
+    (error: string) => {
+      if (error.includes('koliduje')) {
+        showToast(t('toast.scheduleSaveConflict'), 'error')
+      } else {
+        showToast(t('toast.scheduleSaveFailed'), 'error')
+      }
+    },
+    [showToast, t],
+  )
+
   const {
     scheduleDate,
     setScheduleDate,
@@ -91,14 +117,8 @@ export default function AdminDashboard() {
     saveSchedule,
   } = useSchedule({
     getBusinessHoursForDate,
-    onSuccess: () => showToast(t('toast.scheduleSaved'), 'success'),
-    onError: (error) => {
-      if (error.includes('koliduje')) {
-        showToast(t('toast.scheduleSaveConflict'), 'error')
-      } else {
-        showToast(t('toast.scheduleSaveFailed'), 'error')
-      }
-    },
+    onSuccess: handleScheduleSuccess,
+    onError: handleScheduleError,
   })
 
   // Appointments hook

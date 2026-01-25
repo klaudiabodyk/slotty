@@ -3,7 +3,7 @@
  * Encapsulates all business hours fetching, updating, and saving logic
  */
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { businessHoursApi } from '../services/api'
 import type { BusinessHour } from '../components/AdminDashboard/types'
 import { parseDateKey, getWeekOfMonth } from '../utils/date'
@@ -53,6 +53,12 @@ export function useBusinessHours(options: UseBusinessHoursOptions = {}): UseBusi
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const onErrorRef = useRef(onError)
+
+  useEffect(() => {
+    onErrorRef.current = onError
+  }, [onError])
+
   const fetchBusinessHours = useCallback(async () => {
     try {
       setLoading(true)
@@ -69,11 +75,11 @@ export function useBusinessHours(options: UseBusinessHoursOptions = {}): UseBusi
     } catch (err) {
       console.error('Error fetching business hours:', err)
       setError('Nie udało się pobrać godzin otwarcia.')
-      onError?.('Nie udało się pobrać godzin otwarcia.')
+      onErrorRef.current?.('Nie udało się pobrać godzin otwarcia.')
     } finally {
       setLoading(false)
     }
-  }, [onError])
+  }, [])
 
   // Initial fetch
   useEffect(() => {
