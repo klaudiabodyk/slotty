@@ -96,14 +96,11 @@ describe('date utilities', () => {
   })
 
   describe('getWeekOfMonth', () => {
-    it('returns week number 1 for first 7 days', () => {
+    it('returns week number aligned to Monday-Sunday weeks', () => {
       expect(getWeekOfMonth(new Date('2026-01-01'))).toBe(1)
-      expect(getWeekOfMonth(new Date('2026-01-07'))).toBe(1)
-    })
-
-    it('returns week number 2 for days 8-14', () => {
+      expect(getWeekOfMonth(new Date('2026-01-07'))).toBe(2)
       expect(getWeekOfMonth(new Date('2026-01-08'))).toBe(2)
-      expect(getWeekOfMonth(new Date('2026-01-14'))).toBe(2)
+      expect(getWeekOfMonth(new Date('2026-01-14'))).toBe(3)
     })
 
     it('returns correct week for end of month', () => {
@@ -198,10 +195,10 @@ describe('date utilities', () => {
       expect(ranges[0]).toHaveProperty('end')
     })
 
-    it('filters out past weeks', () => {
-      // Past month should return empty or reduced weeks
+    it('includes weeks for past months', () => {
+      // Past month should still return week ranges
       const ranges = getWeekRanges(2020, 0) // January 2020 (past)
-      expect(ranges.length).toBe(0)
+      expect(ranges.length).toBeGreaterThan(0)
     })
   })
 

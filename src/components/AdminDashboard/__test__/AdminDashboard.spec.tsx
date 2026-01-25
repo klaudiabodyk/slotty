@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import AdminDashboard from '../AdminDashboard'
+import { __resetBusinessHoursCache } from '../../../hooks/useBusinessHours'
 
 // Mock the services/api module
 vi.mock('../../../services/api', () => ({
@@ -49,6 +50,7 @@ vi.mock('react-router-dom', async () => {
 describe('AdminDashboard', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    __resetBusinessHoursCache()
     window.localStorage.setItem('adminToken', 'token')
 
     mockedBusinessHoursApi.get.mockResolvedValue({ weeklyHours: [] })

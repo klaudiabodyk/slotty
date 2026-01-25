@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import type { BusinessHour } from '../../types'
 import BusinessHoursRow from '../BusinessHoursRow/BusinessHoursRow'
+import WeekCalendar from '../WeekCalendar/WeekCalendar'
 
 type BusinessHourField = 'startTime' | 'endTime' | 'isClosed'
 
@@ -29,6 +31,7 @@ interface BusinessHoursSectionProps {
     value: string | boolean | number | undefined,
   ) => void
   onSave: () => void
+  onCopyWeek?: (sourceWeek: number, targetWeek: number) => void
   formatDateRange: (start: Date, end: Date) => string
   getMonthName: (month: number) => string
 }
@@ -49,9 +52,12 @@ export default function BusinessHoursSection({
   onYearChange,
   onUpdate,
   onSave,
+  onCopyWeek,
   formatDateRange,
   getMonthName,
 }: BusinessHoursSectionProps) {
+  const [showCopyDialog, setShowCopyDialog] = useState(false)
+  const [targetWeek, setTargetWeek] = useState<number | ''>('')
   const filteredHours = businessHours.filter(
     (hour) =>
       hour.weekOfMonth === selectedWeekOfMonth || (!hour.weekOfMonth && !selectedWeekOfMonth),
@@ -81,19 +87,31 @@ export default function BusinessHoursSection({
   const currentMonth = now.getMonth()
   const availableMonths: Array<{ value: number; label: string; year: number }> = []
 
-  // Generuj dostępne miesiące: aktualny i przyszłe
-  for (let yearOffset = 0; yearOffset < 2; yearOffset++) {
-    const year = currentYear + yearOffset
-    const startMonth = yearOffset === 0 ? currentMonth : 0
-    const endMonth = yearOffset === 0 ? 11 : 11
+  // Generuj dostępne miesiące: poprzednie 12, aktualny i kolejne 12
+  const monthRange = 12
+  for (let offset = -monthRange; offset <= monthRange; offset++) {
+    const date = new Date(currentYear, currentMonth + offset, 1)
+    const year = date.getFullYear()
+    const month = date.getMonth()
 
-    for (let month = startMonth; month <= endMonth; month++) {
-      availableMonths.push({
-        value: month,
-        label: `${monthNames[month]} ${year}`,
-        year: year,
-      })
+    availableMonths.push({
+      value: month,
+      label: `${monthNames[month]} ${year}`,
+      year,
+    })
+  }
+
+  const handleCopyWeek = () => {
+    if (!selectedWeekOfMonth || !targetWeek || typeof targetWeek !== 'number') {
+      return
     }
+    if (selectedWeekOfMonth === targetWeek) {
+      alert('Nie można skopiować tygodnia do samego siebie')
+      return
+    }
+    onCopyWeek?.(selectedWeekOfMonth, targetWeek)
+    setShowCopyDialog(false)
+    setTargetWeek('')
   }
 
   return (
@@ -149,8 +167,73 @@ export default function BusinessHoursSection({
               </option>
             ))}
           </select>
+          {selectedWeekOfMonth && onCopyWeek && (
+            <button
+              onClick={() => setShowCopyDialog(true)}
+              className="px-3 py-1 text-sm bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-300 rounded-md hover:bg-gray-300 dark:hover:bg-gray-500 transition-colors"
+            >
+              Kopiuj tydzień
+            </button>
+          )}
         </div>
       </div>
+
+      {/* Visual Calendar */}
+      <WeekCalendar
+        selectedMonth={selectedMonth}
+        selectedYear={selectedYear}
+        weekRanges={weekRanges}
+        businessHours={businessHours}
+        selectedWeekOfMonth={selectedWeekOfMonth}
+        onWeekSelect={onWeekOfMonthChange}
+        getMonthName={getMonthName}
+      />
+
+      {/* Copy Week Dialog */}
+      {showCopyDialog && selectedWeekOfMonth && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white dark:bg-gray-800 rounded-lg p-6 max-w-md w-full mx-4">
+            <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+              Skopiuj tydzień {selectedWeekOfMonth}
+            </h3>
+            <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+              Wybierz tydzień docelowy, do którego chcesz skopiować godziny otwarcia:
+            </p>
+            <select
+              value={targetWeek}
+              onChange={(e) => setTargetWeek(e.target.value ? parseInt(e.target.value) : '')}
+              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 mb-4"
+            >
+              <option value="">Wybierz tydzień docelowy</option>
+              {weekRanges
+                .filter((range) => range.week !== selectedWeekOfMonth)
+                .map((range) => (
+                  <option key={range.week} value={range.week}>
+                    Tydzień {range.week}: {formatDateRange(range.start, range.end)}
+                  </option>
+                ))}
+            </select>
+            <div className="flex gap-3 justify-end">
+              <button
+                onClick={() => {
+                  setShowCopyDialog(false)
+                  setTargetWeek('')
+                }}
+                className="px-4 py-2 text-sm bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-300 rounded-md hover:bg-gray-300 dark:hover:bg-gray-500 transition-colors"
+              >
+                Anuluj
+              </button>
+              <button
+                onClick={handleCopyWeek}
+                disabled={!targetWeek || typeof targetWeek !== 'number'}
+                className="px-4 py-2 text-sm bg-indigo-600 text-white rounded-md hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                Skopiuj
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {!selectedWeekOfMonth ? (
         <div className="text-center py-8 text-gray-500 dark:text-gray-400 text-sm">
           Wybierz zakres tygodnia, aby wyświetlić i edytować godziny otwarcia

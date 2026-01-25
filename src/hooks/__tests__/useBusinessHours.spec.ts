@@ -4,9 +4,10 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, waitFor, act } from '@testing-library/react'
-import { useBusinessHours } from '../useBusinessHours'
+import { useBusinessHours, __resetBusinessHoursCache } from '../useBusinessHours'
 import { businessHoursApi } from '../../services/api'
 import type { BusinessHour } from '../../components/AdminDashboard/types'
+import { WEEKDAY_ORDER } from '../../utils/date'
 
 vi.mock('../../services/api', () => ({
   businessHoursApi: {
@@ -25,6 +26,7 @@ describe('useBusinessHours', () => {
   ]
 
   beforeEach(() => {
+    __resetBusinessHoursCache()
     vi.clearAllMocks()
     mockedApi.get.mockResolvedValue({ weeklyHours: mockBusinessHours })
     mockedApi.update.mockResolvedValue(undefined)
@@ -119,6 +121,55 @@ describe('useBusinessHours', () => {
     expect(onSuccess).toHaveBeenCalled()
   })
 
+  it('saves business hours with provided list', async () => {
+    const onSuccess = vi.fn()
+    const { result } = renderHook(() => useBusinessHours({ onSuccess }))
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+    })
+
+    const customHours: BusinessHour[] = [
+      { dayOfWeek: 1, startTime: '08:00', endTime: '16:00' },
+      { dayOfWeek: 2, startTime: '10:00', endTime: '19:00' },
+    ]
+
+    let success: boolean
+    await act(async () => {
+      success = await result.current.saveBusinessHoursWithList(customHours)
+    })
+
+    expect(success!).toBe(true)
+    expect(mockedApi.update).toHaveBeenCalledWith(customHours)
+    expect(result.current.businessHours).toEqual(customHours)
+    expect(onSuccess).toHaveBeenCalled()
+  })
+
+  it('saves full week schedule for selected week', async () => {
+    const { result } = renderHook(() => useBusinessHours())
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+    })
+
+    let success: boolean
+    await act(async () => {
+      success = await result.current.saveBusinessHoursForWeek(2, [...WEEKDAY_ORDER])
+    })
+
+    expect(success!).toBe(true)
+    const updated = mockedApi.update.mock.calls.at(-1)?.[0] as BusinessHour[]
+    expect(updated).toHaveLength(mockBusinessHours.length + WEEKDAY_ORDER.length)
+
+    WEEKDAY_ORDER.forEach((dayOfWeek) => {
+      const entry = updated.find((hour) => hour.dayOfWeek === dayOfWeek && hour.weekOfMonth === 2)
+      expect(entry).toBeTruthy()
+    })
+
+    const saturday = updated.find((hour) => hour.dayOfWeek === 6 && hour.weekOfMonth === 2)
+    expect(saturday?.isClosed).toBe(true)
+  })
+
   it('handles save error', async () => {
     const onError = vi.fn()
     mockedApi.update.mockRejectedValue(new Error('Save failed'))
@@ -137,6 +188,30 @@ describe('useBusinessHours', () => {
     expect(success!).toBe(false)
     expect(result.current.error).toBe('Nie udało się zapisać godzin otwarcia.')
     expect(onError).toHaveBeenCalled()
+  })
+
+  it('copies week hours into another week', async () => {
+    const { result } = renderHook(() => useBusinessHours({ selectedWeekOfMonth: 2 }))
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+    })
+
+    act(() => {
+      result.current.updateBusinessHour(1, 'startTime', '10:30')
+      result.current.updateBusinessHour(1, 'endTime', '18:30')
+    })
+
+    let copied: BusinessHour[] | null = null
+    act(() => {
+      copied = result.current.copyWeek(2, 3)
+    })
+
+    expect(copied).not.toBeNull()
+    const copiedHours: BusinessHour[] = copied ?? []
+    expect(
+      copiedHours.some((hour: BusinessHour) => hour.weekOfMonth === 3 && hour.dayOfWeek === 1),
+    ).toBe(true)
   })
 
   it('gets business hours for specific date', async () => {
