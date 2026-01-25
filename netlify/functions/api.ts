@@ -1711,6 +1711,15 @@ router.post('/appointments/:id/confirm-sms', async (req: Request, res: Response)
         updatedAt: now,
       }
       memoryAppointments[index] = confirmed
+
+      // Wysłanie SMS z potwierdzeniem wizyty po pomyślnej weryfikacji
+      await sendBookingSms({
+        firstName: confirmed.firstName,
+        phoneNumber: confirmed.phoneNumber,
+        date: confirmed.date,
+        service: confirmed.service,
+      })
+
       return res.json(omitSmsConfirmationCode(confirmed))
     }
 
@@ -1738,6 +1747,15 @@ router.post('/appointments/:id/confirm-sms', async (req: Request, res: Response)
     appointment.smsConfirmationExpiresAt = undefined
     appointment.smsConfirmedAt = new Date()
     await appointment.save()
+
+    // Wysłanie SMS z potwierdzeniem wizyty po pomyślnej weryfikacji
+    await sendBookingSms({
+      firstName: appointment.firstName,
+      phoneNumber: appointment.phoneNumber,
+      date: appointment.date,
+      service: appointment.service as ServiceId,
+    })
+
     return res.json(omitSmsConfirmationCode(appointment.toObject()))
   } catch (error) {
     res.status(500).json({ error: 'Failed to confirm appointment' })
