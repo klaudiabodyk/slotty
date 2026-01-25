@@ -26,11 +26,13 @@ build
 .env.development
 .env.test
 
-# Documentation (keep only README.md)
+# Documentation (keep only README.md in git)
 INSTALLATION.md
 SECURITY.md
 CHANGELOG.md
 CONTRIBUTING.md
+ARCHITECTURE.md
+USER_GUIDE.md
 LICENSE
 *.md
 !README.md
