@@ -1,36 +1,36 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
-import axios from 'axios';
-import DarkModeToggle from '../DarkModeToggle/DarkModeToggle';
+import React, { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import axios from 'axios'
+import DarkModeToggle from '../DarkModeToggle/DarkModeToggle'
 
 const Login = () => {
-  const { t } = useTranslation();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const navigate = useNavigate();
+  const { t } = useTranslation()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const navigate = useNavigate()
 
   const handleLogin = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setError('');
-    setIsSubmitting(true);
+    event.preventDefault()
+    setError('')
+    setIsSubmitting(true)
     try {
-      const response = await axios.post('/api/auth/login', { email, password });
-      const token = response.data?.token;
+      const response = await axios.post('/api/auth/login', { email, password })
+      const token = response.data?.token
       if (!token) {
-        setError(t('login.invalidCredentials') || 'Invalid credentials');
-        return;
+        setError(t('login.invalidCredentials') || 'Invalid credentials')
+        return
       }
-      localStorage.setItem('adminToken', token);
-      navigate('/admin');
+      localStorage.setItem('adminToken', token)
+      navigate('/admin')
     } catch (err) {
-      setError(t('login.invalidCredentials') || 'Invalid credentials');
+      setError(t('login.invalidCredentials') || 'Invalid credentials')
     } finally {
-      setIsSubmitting(false);
+      setIsSubmitting(false)
     }
-  };
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 px-4">
@@ -44,7 +44,7 @@ const Login = () => {
           </h2>
           <div className="mt-2 text-center">
             <button
-              onClick={() => navigate('/')}
+              onClick={() => navigate('/admin-entry')}
               className="text-sm text-purple-600 hover:text-purple-500 dark:text-purple-400 dark:hover:text-purple-300"
             >
               {t('home.back')}
@@ -75,7 +75,9 @@ const Login = () => {
             </div>
           </div>
 
-          {error && <div className="text-red-500 dark:text-red-400 text-sm text-center">{error}</div>}
+          {error && (
+            <div className="text-red-500 dark:text-red-400 text-sm text-center">{error}</div>
+          )}
 
           <div>
             <button
@@ -89,7 +91,7 @@ const Login = () => {
         </form>
       </div>
     </div>
-  );
-};
+  )
+}
 
-export default Login;
+export default Login
