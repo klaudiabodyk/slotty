@@ -76,6 +76,9 @@ export default function AdminDashboard() {
     saving: businessHoursSaving,
     error: businessHoursError,
     updateBusinessHour,
+    copyWeek,
+    saveBusinessHoursWithList,
+    saveBusinessHoursForWeek,
     saveBusinessHours,
     getBusinessHoursForDate,
   } = useBusinessHours({
@@ -239,8 +242,41 @@ export default function AdminDashboard() {
   }
 
   const handleSaveBusinessHours = async () => {
+    if (selectedWeekOfMonth) {
+      await saveBusinessHoursForWeek(selectedWeekOfMonth, [...WEEKDAY_ORDER])
+      return
+    }
+
     await saveBusinessHours()
   }
+
+  const handleCopyWeek = useCallback(
+    async (sourceWeek: number, targetWeek: number) => {
+      // Check if source week has any hours
+      const sourceHours = businessHours.filter((hour) => hour.weekOfMonth === sourceWeek)
+
+      if (sourceHours.length === 0) {
+        showToast('Brak godzin do skopiowania dla wybranego tygodnia', 'error')
+        return
+      }
+
+      // Copy the week using the hook's method
+      const nextHours = copyWeek(sourceWeek, targetWeek)
+
+      if (!nextHours) {
+        showToast('Brak godzin do skopiowania dla wybranego tygodnia', 'error')
+        return
+      }
+
+      // Save the changes
+      const success = await saveBusinessHoursWithList(nextHours)
+
+      if (success) {
+        showToast(`Skopiowano tydzień ${sourceWeek} do tygodnia ${targetWeek}`, 'success')
+      }
+    },
+    [businessHours, copyWeek, saveBusinessHoursWithList, showToast],
+  )
 
   if (businessHoursLoading) {
     return (
@@ -328,6 +364,7 @@ export default function AdminDashboard() {
           onYearChange={setSelectedYear}
           onUpdateBusinessHour={updateBusinessHour}
           onSaveBusinessHours={handleSaveBusinessHours}
+          onCopyWeek={handleCopyWeek}
           scheduleDate={scheduleDate}
           onScheduleDateChange={setScheduleDate}
           scheduleBusinessHours={scheduleBusinessHours}
@@ -559,6 +596,7 @@ interface ScheduleSectionProps {
   onYearChange: (year: number) => void
   onUpdateBusinessHour: ReturnType<typeof useBusinessHours>['updateBusinessHour']
   onSaveBusinessHours: () => void
+  onCopyWeek?: (sourceWeek: number, targetWeek: number) => void
   scheduleDate: string
   onScheduleDateChange: (date: string) => void
   scheduleBusinessHours: ReturnType<typeof useSchedule>['businessHours']
@@ -590,6 +628,7 @@ function ScheduleSection({
   onYearChange,
   onUpdateBusinessHour,
   onSaveBusinessHours,
+  onCopyWeek,
   scheduleDate,
   onScheduleDateChange,
   scheduleBusinessHours,
@@ -635,6 +674,7 @@ function ScheduleSection({
             onYearChange={onYearChange}
             onUpdate={onUpdateBusinessHour}
             onSave={onSaveBusinessHours}
+            onCopyWeek={onCopyWeek}
             formatDateRange={formatDateRange}
             getMonthName={getMonthName}
           />

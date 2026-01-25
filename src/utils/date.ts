@@ -49,10 +49,31 @@ export const formatTimeLocal = (date: Date): string => {
 }
 
 /**
- * Get the week of the month for a given date (1-5)
+ * Get the week of the month for a given date (1-6),
+ * aligned to Monday-Sunday weeks.
  */
 export const getWeekOfMonth = (date: Date): number => {
-  return Math.ceil(date.getDate() / 7)
+  const target = new Date(date)
+  target.setHours(0, 0, 0, 0)
+
+  const startOfMonth = new Date(target.getFullYear(), target.getMonth(), 1)
+  startOfMonth.setHours(0, 0, 0, 0)
+
+  const dayOfWeek = target.getDay() // 0 = Sunday, 1 = Monday
+  const diffToMonday = (dayOfWeek + 6) % 7
+  const weekStart = new Date(target)
+  weekStart.setDate(target.getDate() - diffToMonday)
+
+  const monthStartDayOfWeek = startOfMonth.getDay()
+  const monthStartDiffToMonday = (monthStartDayOfWeek + 6) % 7
+  const monthStartWeek = new Date(startOfMonth)
+  monthStartWeek.setDate(startOfMonth.getDate() - monthStartDiffToMonday)
+
+  const diffWeeks = Math.floor(
+    (weekStart.getTime() - monthStartWeek.getTime()) / (7 * 24 * 60 * 60 * 1000),
+  )
+
+  return diffWeeks + 1
 }
 
 /**
@@ -186,33 +207,44 @@ export interface WeekRange {
 }
 
 /**
- * Get week ranges for a given month, filtering out past weeks
+ * Get week ranges for a given month (Monday-Sunday weeks),
+ * including weeks that overlap the month boundaries.
  */
 export const getWeekRanges = (year: number, month: number): WeekRange[] => {
-  const lastDay = new Date(year, month + 1, 0)
-  const daysInMonth = lastDay.getDate()
+  const startOfMonth = new Date(year, month, 1)
+  startOfMonth.setHours(0, 0, 0, 0)
+  const endOfMonth = new Date(year, month + 1, 0)
+  endOfMonth.setHours(23, 59, 59, 999)
+
+  const startDayOfWeek = startOfMonth.getDay()
+  const diffToMonday = (startDayOfWeek + 6) % 7
+  const firstWeekStart = new Date(startOfMonth)
+  firstWeekStart.setDate(startOfMonth.getDate() - diffToMonday)
+  firstWeekStart.setHours(0, 0, 0, 0)
+
+  const endDayOfWeek = endOfMonth.getDay()
+  const diffToSunday = (7 - endDayOfWeek) % 7
+  const lastWeekEnd = new Date(endOfMonth)
+  lastWeekEnd.setDate(endOfMonth.getDate() + diffToSunday)
+  lastWeekEnd.setHours(23, 59, 59, 999)
+
   const weeks: WeekRange[] = []
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-
   let currentWeek = 1
-  let startDay = 1
+  const cursor = new Date(firstWeekStart)
 
-  while (startDay <= daysInMonth) {
-    const endDay = Math.min(startDay + 6, daysInMonth)
-    const weekEnd = new Date(year, month, endDay)
+  while (cursor <= lastWeekEnd) {
+    const weekStart = new Date(cursor)
+    const weekEnd = new Date(cursor)
+    weekEnd.setDate(weekEnd.getDate() + 6)
     weekEnd.setHours(23, 59, 59, 999)
 
-    // Only include weeks that are current or future
-    if (weekEnd >= today) {
-      weeks.push({
-        week: currentWeek,
-        start: new Date(year, month, startDay),
-        end: new Date(year, month, endDay),
-      })
-    }
+    weeks.push({
+      week: currentWeek,
+      start: weekStart,
+      end: weekEnd,
+    })
 
-    startDay = endDay + 1
+    cursor.setDate(cursor.getDate() + 7)
     currentWeek++
   }
 

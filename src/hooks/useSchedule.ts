@@ -40,6 +40,10 @@ export interface UseScheduleReturn {
 }
 
 const DEFAULT_EMPLOYEE_ID = 'default'
+const CACHE_TTL_MS = 30_000
+const scheduleCache = new Map<string, EmployeeScheduleEntry[]>()
+const scheduleFetchedAt = new Map<string, number>()
+const scheduleInFlight = new Map<string, Promise<EmployeeScheduleEntry[]>>()
 
 /**
  * Hook for managing employee schedule and breaks
@@ -97,7 +101,40 @@ export function useSchedule(options: UseScheduleOptions): UseScheduleReturn {
       setLoading(true)
       setError(null)
 
-      const data = await employeeScheduleApi.get(employeeId, scheduleDate, scheduleDate)
+      const cacheKey = `${employeeId}:${scheduleDate}:${scheduleDate}`
+      const now = Date.now()
+      const cached = scheduleCache.get(cacheKey)
+      const cachedAt = scheduleFetchedAt.get(cacheKey)
+      if (cached && cachedAt && now - cachedAt < CACHE_TTL_MS) {
+        const entry = cached?.[0]
+        if (!entry) {
+          const business = getBusinessHoursForDateRef.current(scheduleDate)
+          if (business && !business.isClosed) {
+            setScheduleStart(business.startTime)
+            setScheduleEnd(business.endTime)
+          }
+          setScheduleBreaks([])
+          return
+        }
+
+        setScheduleStart(entry.startTime ?? '09:00')
+        setScheduleEnd(entry.endTime ?? '18:00')
+        setScheduleBreaks(entry.breaks ?? [])
+        return
+      }
+
+      if (!scheduleInFlight.has(cacheKey)) {
+        scheduleInFlight.set(
+          cacheKey,
+          employeeScheduleApi.get(employeeId, scheduleDate, scheduleDate).finally(() => {
+            scheduleInFlight.delete(cacheKey)
+          }),
+        )
+      }
+
+      const data = await scheduleInFlight.get(cacheKey)!
+      scheduleCache.set(cacheKey, data)
+      scheduleFetchedAt.set(cacheKey, Date.now())
 
       const entry = data?.[0]
       if (!entry) {
@@ -178,6 +215,8 @@ export function useSchedule(options: UseScheduleOptions): UseScheduleReturn {
       })
 
       // Refresh schedule
+      scheduleCache.delete(`${employeeId}:${scheduleDate}:${scheduleDate}`)
+      scheduleFetchedAt.delete(`${employeeId}:${scheduleDate}:${scheduleDate}`)
       await fetchSchedule()
       onSuccess?.()
       return true
