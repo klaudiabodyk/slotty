@@ -208,7 +208,10 @@ describe('useBusinessHours', () => {
     })
 
     expect(copied).not.toBeNull()
-    expect(copied?.some((hour) => hour.weekOfMonth === 3 && hour.dayOfWeek === 1)).toBe(true)
+    const copiedHours: BusinessHour[] = copied ?? []
+    expect(
+      copiedHours.some((hour: BusinessHour) => hour.weekOfMonth === 3 && hour.dayOfWeek === 1),
+    ).toBe(true)
   })
 
   it('gets business hours for specific date', async () => {

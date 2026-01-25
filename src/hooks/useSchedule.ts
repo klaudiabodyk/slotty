@@ -5,6 +5,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { employeeScheduleApi } from '../services/api'
+import type { EmployeeScheduleEntry } from '../services/api'
 import type { BreakTime, BusinessHour } from '../components/AdminDashboard/types'
 import { toMinutes, isRangeValid, getDefaultBreakStart, toTimeString } from '../utils/date'
 
