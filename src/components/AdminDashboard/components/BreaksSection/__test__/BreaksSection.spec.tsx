@@ -1,15 +1,15 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import BreaksSection from '../BreaksSection';
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import BreaksSection from '../BreaksSection'
 
 describe('BreaksSection', () => {
   it('renders errors, warnings and handles actions', async () => {
-    const user = userEvent.setup();
-    const onAddBreak = vi.fn();
-    const onUpdateBreak = vi.fn();
-    const onRemoveBreak = vi.fn();
-    const onSave = vi.fn();
+    const user = userEvent.setup()
+    const onAddBreak = vi.fn()
+    const onUpdateBreak = vi.fn()
+    const onRemoveBreak = vi.fn()
+    const onSave = vi.fn()
 
     render(
       <BreaksSection
@@ -27,16 +27,16 @@ describe('BreaksSection', () => {
         onUpdateBreak={onUpdateBreak}
         onRemoveBreak={onRemoveBreak}
         onSave={onSave}
-      />
-    );
+      />,
+    )
 
-    expect(screen.getByText('Błąd')).toBeInTheDocument();
-    expect(screen.getByText('Uwaga')).toBeInTheDocument();
+    expect(screen.getByText('Błąd')).toBeInTheDocument()
+    expect(screen.getByText('Uwaga')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: '+15 min' }));
-    await user.click(screen.getByRole('button', { name: 'Zapisz przerwy' }));
+    await user.click(screen.getByRole('button', { name: 'Dodaj przerwę' }))
+    await user.click(screen.getByRole('button', { name: 'Zapisz przerwy' }))
 
-    expect(onAddBreak).toHaveBeenCalledWith(15);
-    expect(onSave).toHaveBeenCalledTimes(1);
-  });
-});
+    expect(onAddBreak).toHaveBeenCalledWith(30)
+    expect(onSave).toHaveBeenCalledTimes(1)
+  })
+})

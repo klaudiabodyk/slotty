@@ -6,6 +6,7 @@
     "loading": "Loading...",
     "save": "Save",
     "cancel": "Cancel",
+    "edit": "Edit",
     "delete": "Delete",
     "update": "Update",
     "saving": "Saving...",
@@ -18,7 +19,12 @@
     "quickActions": "Quick Actions",
     "quickActionsDescription": "Click on the calendar to select a time slot, or click \"New Appointment\" to create a booking.",
     "quickActionsDescriptionAvailability": "Click an available slot on the calendar to choose a service.",
-    "back": "Back"
+    "back": "Back",
+    "customerFlowTitle": "Customer booking",
+    "customerFlowDescription": "Choose a service and time, then enter the customer details.",
+    "adminFlowTitle": "Admin panel",
+    "adminFlowDescription": "Sign in to manage availability and bookings.",
+    "adminLogin": "Admin sign in"
   },
   "bookings": {
     "title": "All Bookings",
@@ -60,6 +66,7 @@
     "overlappingAppointment": "The time overlaps another appointment.",
     "slotAlreadyBooked": "This slot is already booked.",
     "timeConflict": "The time conflicts with availability.",
+    "noAvailableTimes": "No available times for the selected date.",
     "smsConfirmationTitle": "Confirm your booking",
     "smsConfirmationMessage": "Enter the SMS code sent to your phone to confirm the booking.",
     "smsCodeLabel": "SMS code",
@@ -69,12 +76,15 @@
     "smsCodeRequired": "Enter the SMS code.",
     "smsCodeInvalid": "The SMS code is invalid.",
     "smsCodeExpired": "The SMS code has expired. Please create a new booking.",
-    "smsCodeFailed": "Could not confirm the booking. Please try again."
+    "smsCodeFailed": "Could not confirm the booking. Please try again.",
+    "dailyPhoneLimit": "Daily limit of 4 bookings for this phone number has been reached."
   },
   "appointment": {
     "deleteAppointment": "Delete Appointment",
     "confirmDelete": "Are you sure you want to delete this appointment?",
-    "failedToDelete": "Failed to delete appointment"
+    "failedToDelete": "Failed to delete appointment",
+    "notifyEditSms": "Notify the customer by SMS about the appointment change.",
+    "notifyCancelSms": "Notify the customer by SMS about the appointment cancellation."
   },
   "services": {
     "eyelashes": "Eyelashes",
@@ -106,7 +116,8 @@
       "title": "Start a booking",
       "body": "Choose \"New Appointment\" to create a visit, or open Admin to manage availability.",
       "adminTooltip": "Go to the admin dashboard to manage availability and bookings.",
-      "newAppointmentTooltip": "Start the booking flow for a new visit."
+      "newAppointmentTooltip": "Start the booking flow for a new visit.",
+      "description": "Book, manage, and organize your appointments in one convenient place with Slotty."
     },
     "form": {
       "title": "Fill in the details",

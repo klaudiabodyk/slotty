@@ -1,11 +1,12 @@
 {
   "app": {
-    "title": "SalonBooker Pro"
+    "title": "Slotty"
   },
   "common": {
     "loading": "Ładowanie...",
     "save": "Zapisz",
     "cancel": "Anuluj",
+    "edit": "Edytuj",
     "delete": "Usuń",
     "update": "Aktualizuj",
     "saving": "Zapisywanie...",
@@ -18,7 +19,12 @@
     "quickActions": "Podgląd kalendarza",
     "quickActionsDescription": "Możesz przeglądać dostępne umówione wizyty w kalendarzu. Kliknij na termin, aby edytować rezerwację.",
     "quickActionsDescriptionAvailability": "Kliknij dostępny termin w kalendarzu, aby wybrać usługę.",
-    "back": "Powrót"
+    "back": "Powrót",
+    "customerFlowTitle": "Rezerwacja dla klienta",
+    "customerFlowDescription": "Wybierz usługę i termin, a następnie wprowadź dane klienta.",
+    "adminFlowTitle": "Panel administratora",
+    "adminFlowDescription": "Zaloguj się, aby zarządzać dostępnością i rezerwacjami.",
+    "adminLogin": "Zaloguj jako admin"
   },
   "bookings": {
     "title": "Wszystkie rezerwacje",
@@ -38,12 +44,12 @@
     "date": "Data",
     "time": "Godzina",
     "firstName": "Imię",
-    "firstNamePlaceholder": "Jan",
+    "firstNamePlaceholder": "Imię",
     "lastName": "Nazwisko",
-    "lastNamePlaceholder": "Kowalski",
-    "customerEmail": "Email klienta",
+    "lastNamePlaceholder": "Nazwisko",
+    "customerEmail": "Email",
     "phoneNumber": "Numer telefonu",
-    "phoneNumberPlaceholder": "+48123456789",
+    "phoneNumberPlaceholder": "Numer telefonu",
     "notes": "Uwagi",
     "notesPlaceholder": "Dodatkowe notatki (opcjonalne)",
     "bookAppointment": "Zarezerwuj wizytę",
@@ -60,6 +66,7 @@
     "overlappingAppointment": "Termin nakłada się na inną rezerwację.",
     "slotAlreadyBooked": "Ten termin jest już zajęty.",
     "timeConflict": "Termin koliduje z dostępnością.",
+    "noAvailableTimes": "Brak dostępnych godzin dla wybranej daty.",
     "smsConfirmationTitle": "Potwierdź rezerwację",
     "smsConfirmationMessage": "Wpisz kod SMS wysłany na telefon, aby potwierdzić rezerwację.",
     "smsCodeLabel": "Kod SMS",
@@ -69,12 +76,15 @@
     "smsCodeRequired": "Wpisz kod SMS.",
     "smsCodeInvalid": "Kod SMS jest nieprawidłowy.",
     "smsCodeExpired": "Kod SMS wygasł. Utwórz nową rezerwację.",
-    "smsCodeFailed": "Nie udało się potwierdzić rezerwacji. Spróbuj ponownie."
+    "smsCodeFailed": "Nie udało się potwierdzić rezerwacji. Spróbuj ponownie.",
+    "dailyPhoneLimit": "Osiągnięto dzienny limit 4 rezerwacji dla tego numeru telefonu."
   },
   "appointment": {
     "deleteAppointment": "Usuń rezerwację",
     "confirmDelete": "Czy na pewno chcesz usunąć tę rezerwację?",
-    "failedToDelete": "Nie udało się usunąć rezerwacji"
+    "failedToDelete": "Nie udało się usunąć rezerwacji",
+    "notifyEditSms": "Powiadom klienta SMS o zmianie wizyty.",
+    "notifyCancelSms": "Powiadom klienta SMS o odwołaniu wizyty."
   },
   "services": {
     "eyelashes": "Rzęsy sztuczne",
@@ -104,6 +114,7 @@
     "gotIt": "Rozumiem",
     "home": {
       "title": "Zacznij od rezerwacji",
+      "description": "Rezerwuj, zarządzaj i organizuj swoje wizyty w jednym wygodnym miejscu z Slotty.",
       "body": "Wybierz \"Nowa rezerwacja\", aby utworzyć wizytę, albo przejdź do Admina, aby zarządzać dostępnością.",
       "adminTooltip": "Panel administratora służy do zarządzania dostępnością i rezerwacjami.",
       "newAppointmentTooltip": "Rozpocznij proces rezerwacji nowej wizyty."
