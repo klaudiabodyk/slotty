@@ -25,28 +25,6 @@ npm install
 npm install -g netlify-cli
 ```
 
-### Environment Configuration
-
-Copy `env.template` to `.env` and fill in the values:
-
-```bash
-cp env.template .env
-```
-
-Minimal configuration:
-
-```env
-MONGODB_URI=mongodb://localhost:27017/salonbooker
-JWT_SECRET=generate-strong-secret-key
-```
-
-Optional (for email/SMS notifications):
-
-```env
-BREVO_API_KEY=your-api-key
-BREVO_SENDER_EMAIL=noreply@yourdomain.com
-```
-
 ### Running Locally
 
 ```bash
@@ -59,16 +37,6 @@ netlify dev         # frontend + backend (port 8888)
 ```
 
 The application will be available at: `http://localhost:8888`
-
-### First Admin
-
-After starting, register the first admin:
-
-```bash
-curl -X POST http://localhost:8888/api/auth/register \
-  -H "Content-Type: application/json" \
-  -d '{"email": "admin@example.com", "password": "strong-password-123"}'
-```
 
 ## 📋 Available Commands
 
